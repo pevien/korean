@@ -115,6 +115,7 @@ Device voices often read a sentence flat, so a question sounds like a statement.
 - **When:** the first ▶, tap on a sentence, or coach 🔊 in a passage that has no clips yet. "✨ Making the AI voice for this passage…" shows while it waits (a few seconds). Older passages work the same way on their first play.
 - **Kept on this device** (IndexedDB `growpv-voice`, about 1–2 MB for a 10-sentence passage), so playing again costs nothing. A clip belongs to the sentence text, so editing one sentence only remakes that one.
 - **With Drive sync on,** each clip is also uploaded to the app's hidden Drive folder (`voice-<hash>.wav`). Before asking Gemini, another device looks on Drive and downloads the clips, so the AI voice is made once for all your devices. Drive is checked only while the sign-in is valid (no popup during playback). **Delete all data** removes these files too.
+- **Crackles trimmed:** Gemini's audio can end with a couple of crackles after the last word. Short, faint or hiss-like bursts set apart by a pause are cut from both ends of the reading and of each clip, and each clip fades out over its last 20 ms. Clips saved before this fix are cleaned when played, so they don't need to be made again.
 - **Speed** follows the speed setting (pitch unchanged).
 - **Falls back to the device voice**, with no change to how the reader works, when:
   - there's no key, or **✨ AI voice** is off in ⚙;

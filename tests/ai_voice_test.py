@@ -47,6 +47,9 @@ function fakePcm(lines){
   const quiet = ms => new Int16Array(rate * ms / 1000);
   parts.push(quiet(200));
   lines.forEach(l => { const ms = 60 * l.replace(/\s/g, "").length + 200; parts.push(tone(ms / 2), quiet(100), tone(ms / 2), quiet(700)); });
+  // Gemini sometimes ends on two crackles after the last word: hiss-like bursts that must not stay in the last clip
+  const crackle = ms => { const n = rate * ms / 1000, a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = Math.round((Math.random() * 2 - 1) * 2500); return a; };
+  parts.push(crackle(90), quiet(200), crackle(90), quiet(300));
   const len = parts.reduce((x, p) => x + p.length, 0), pcm = new Int16Array(len); let o = 0; parts.forEach(p => { pcm.set(p, o); o += p.length; });
   const bytes = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin);
@@ -154,6 +157,11 @@ def A(page):
     check("A: speaker label dropped, every line sent", t and "민수" not in t[0]["text"] and "어디에서 왔어요?" in t[0]["text"], t and t[0]["text"])
     check("A: device voice not used", said(page) == [], said(page))
     check("A: 3 clips cached", len(clips(page)) == 3, clips(page))
+    # clip lengths in ms: speech (60 ms per character + 200, plus the 100 ms breath) and ~280 ms of margin; no crackles at the end
+    durs = page.evaluate("""new Promise(res => { const r = indexedDB.open("growpv-voice", 1);
+      r.onsuccess = () => { const q = r.result.transaction("clips").objectStore("clips").getAll(); q.onsuccess = () => res(q.result.map(b => (b.size - 44) / 48)); }; })""")
+    want = sorted(60 * len(x.replace(" ", "")) + 300 for x in ["안녕하세요, 만나서 반가워요.", "어디에서 왔어요?", "저는 베트남에서 왔어요."])
+    check("A: clips hold their sentence and no crackles", len(durs) == 3 and all(abs(d - w) < 450 for d, w in zip(sorted(durs), want)), (sorted(durs), want))
     page.reload(); page.wait_for_timeout(1000)   # the clips now come from IndexedDB
     open_reader(page); play_all(page)
     check("A: replay after reload makes no request", tts(page) == [], len(tts(page)))

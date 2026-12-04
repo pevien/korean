@@ -2557,8 +2557,54 @@ async function aivFetch(model, text){
     return { pcm, rate };
   } finally { clearTimeout(timer); }
 }
+// Gemini's audio sometimes ends (or starts) with a couple of crackles after the last word: short, faint or hiss-like
+// bursts set apart by a pause. Drop them from both ends, then fade the last 20 ms so the clip doesn't end on a click.
+function aivTrim(pcm, rate){
+  const fr = Math.round(rate * 0.02), F = Math.floor(pcm.length / fr);
+  if (F < 3) return pcm;
+  const rms = new Float32Array(F), zcr = new Float32Array(F); let peak = 0;
+  for (let f = 0; f < F; f++){
+    let s = 0, z = 0;
+    for (let i = f * fr; i < (f + 1) * fr; i++){ s += pcm[i] * pcm[i]; if (i > f * fr && (pcm[i] >= 0) !== (pcm[i - 1] >= 0)) z++; }
+    rms[f] = Math.sqrt(s / fr); zcr[f] = z / fr; peak = Math.max(peak, rms[f]);
+  }
+  const thr = Math.max(peak * 0.04, 80);
+  // islands of sound; pauses under 60 ms don't split one
+  const isl = [];
+  for (let f = 0; f < F; f++) if (rms[f] >= thr){
+    let e = f; while (e < F && rms[e] >= thr) e++;
+    const last = isl.at(-1);
+    if (last && f - last.e < 3) last.e = e; else isl.push({ s: f, e });
+    f = e;
+  }
+  if (!isl.length) return pcm;
+  const stat = x => { let r = 0, z = 0; for (let f = x.s; f < x.e; f++){ r += rms[f]; z += zcr[f]; } const n = x.e - x.s; return { dur: n * 20, loud: r / n / peak, zcr: z / n }; };
+  const noise = (x, gap) => { if (gap < 4) return false; const t = stat(x); return t.loud < 0.08 || (t.dur <= 300 && t.loud < 0.15) || (t.dur <= 300 && t.loud < 0.3 && t.zcr > 0.35); };   // a soft last word (louder, voiced, low zcr) stays
+  while (isl.length > 1 && noise(isl.at(-1), isl.at(-1).s - isl.at(-2).e)) isl.pop();
+  while (isl.length > 1 && noise(isl[0], isl[1].s - isl[0].e)) isl.shift();
+  const out = pcm.slice(Math.max(0, (isl[0].s - 6) * fr), Math.min(pcm.length, (isl.at(-1).e + 8) * fr));
+  const fade = Math.min(out.length, Math.round(rate * 0.02));
+  for (let i = 0; i < fade; i++) out[out.length - fade + i] = Math.round(out[out.length - fade + i] * (1 - (i + 1) / fade));
+  return out;
+}
+// clips saved before the trim (or made on another device): cleaned once, when played
+const AIV_CLEAN = new WeakMap();
+async function aivClean(blob){
+  if (AIV_CLEAN.has(blob)) return AIV_CLEAN.get(blob);
+  let out = blob;
+  try {
+    const buf = await blob.arrayBuffer(), v = new DataView(buf);
+    if (buf.byteLength > 44 && v.getUint32(0) === 0x52494646 && v.getUint16(34, true) === 16){   // "RIFF", 16-bit PCM (our own WAV)
+      const rate = v.getUint32(24, true), pcm = new Int16Array(buf.slice(44, 44 + ((buf.byteLength - 44) & ~1)));
+      out = aivWav(aivTrim(pcm, rate), rate);
+    }
+  } catch(e){}
+  AIV_CLEAN.set(blob, out);
+  return out;
+}
 // cut one reading into n sentences at its n−1 longest pauses; null when the pieces don't match the sentences' lengths
 function aivSplit(pcm, rate, texts){
+  pcm = aivTrim(pcm, rate);   // crackles at the end would otherwise count as speech (and end up in the last sentence)
   const n = texts.length, fr = Math.round(rate * 0.02), F = Math.floor(pcm.length / fr);
   if (F < n * 5) return null;
   const rms = new Float32Array(F); let peak = 0;
@@ -2577,7 +2623,7 @@ function aivSplit(pcm, rate, texts){
   const w = texts.map(t => Math.max(2, t.replace(/[\s.,?!:;'"…-]/g, "").length)), W = w.reduce((x, y) => x + y, 0);
   const tot = segs.reduce((x, s) => x + s[1] - s[0], 0);
   if (n > 1 && segs.some((s, i) => { const r = (s[1] - s[0]) / (tot * w[i] / W); return r < 0.3 || r > 3; })) return null;
-  return segs.map(([s, e]) => pcm.subarray(Math.max(0, (s - 6) * fr), Math.min(pcm.length, (e + 8) * fr)));
+  return segs.map(([s, e]) => aivTrim(pcm.subarray(Math.max(0, (s - 6) * fr), Math.min(pcm.length, (e + 8) * fr)), rate));
 }
 function aivWav(pcm, rate){
   const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -2675,7 +2721,8 @@ async function sayLine(p, i, opts, stale, onWait){
   let clips = null;
   try { clips = await aivPassage(p, onWait); } catch(e){}
   if (stale && stale()) return;
-  const clip = clips && clips[i];
+  const clip = clips && clips[i] && await aivClean(clips[i]);
+  if (stale && stale()) return;
   if (clip) aivPlay(clip, opts, () => speak(s.ko, opts));
   else speak(s.ko, opts);
 }
