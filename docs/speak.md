@@ -97,7 +97,7 @@ There are three sources:
 |---|---|
 | ⏮ ▶/⏸ ⏭ | Previous / play-pause / next sentence. When the coach is open, ⏮ and ⏭ move the coach instead. |
 | Speed | 0.6×, 0.75×, 0.85× or 1×. This is the same speed as Settings → Voice. |
-| ⚙ Options | Repeat each sentence 1×, 2× or 3×; **Shadow mode**; Hide Korean; Hide translation |
+| ⚙ Options | Repeat each sentence 1×, 2× or 3×; **Shadow mode**; **✨ AI voice**; Hide Korean; Hide translation |
 
 - **Shadow mode** (Nói đuổi):
   - After each sentence, a "🎤 Your turn — repeat it! (n)" countdown appears.
@@ -106,6 +106,25 @@ There are three sources:
 - **Hide Korean / Hide translation:** tap a row to show its hidden text.
 - The current sentence is highlighted and kept in view.
 - **Keyboard:** Space plays or pauses; ← and → move between sentences.
+
+### ✨ AI voice
+
+Device voices often read a sentence flat, so a question sounds like a statement. With a Gemini key, the reader uses Gemini's speech model (Flash TTS, voice "Kore") instead: questions rise, statements fall.
+
+- **One request per passage.** The free tier allows only about 10 TTS requests a day, so the passage is read in one go and the audio is cut into sentences at the pauses between them. A passage over ~1200 characters takes one request per part.
+- **When:** the first ▶, tap on a sentence, or coach 🔊 in a passage that has no clips yet. "✨ Making the AI voice for this passage…" shows while it waits (a few seconds). Older passages work the same way on their first play.
+- **Kept on this device** (IndexedDB `growpv-voice`, about 1–2 MB for a 10-sentence passage), so playing again costs nothing. A clip belongs to the sentence text, so editing one sentence only remakes that one.
+- **With Drive sync on,** each clip is also uploaded to the app's hidden Drive folder (`voice-<hash>.wav`). Before asking Gemini, another device looks on Drive and downloads the clips, so the AI voice is made once for all your devices. Drive is checked only while the sign-in is valid (no popup during playback). **Delete all data** removes these files too.
+- **Speed** follows the speed setting (pitch unchanged).
+- **Falls back to the device voice**, with no change to how the reader works, when:
+  - there's no key, or **✨ AI voice** is off in ⚙;
+  - the daily free quota is used up (429 per day). A toast says so once, and the AI voice waits until the quota resets at midnight Pacific time. A per-minute limit waits about a minute;
+  - the key is rejected (400/403), for the rest of the session;
+  - offline, or Gemini fails or times out;
+  - the audio can't be cut to match the sentences (a piece far longer or shorter than its sentence). That passage isn't sent again for 7 days, so no more quota is spent on it.
+- iOS only lets audio play later if it first played during a tap, so ▶ / a sentence tap / 🔊 play a short silence to unlock it.
+
+Test: `tests/ai_voice_test.py` (Gemini TTS, Drive and the device voice faked; one request per passage, replay from the device, quota / no key / off / bad cut → device voice, a second device downloads from Drive).
 
 ### Pronunciation coach
 

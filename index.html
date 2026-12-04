@@ -1218,6 +1218,7 @@ body.tu-on .toast{z-index:36}
           <label><span>Speed</span><select id="pRate2"></select></label>
           <label><span>Repeat</span><select id="pRep"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
           <label title="Pause after each sentence so you can repeat it"><span>Shadow mode</span><input type="checkbox" id="pShadow" class="sw"></label>
+          <label id="pAiVoiceRow"><span>✨ AI voice</span><input type="checkbox" id="pAiVoice" class="sw"></label>
           <label><span>Hide Korean</span><input type="checkbox" id="pHideK" class="sw"></label>
           <label><span>Hide translation</span><input type="checkbox" id="pHideM" class="sw"></label>
         </div>
@@ -1627,7 +1628,7 @@ const VI = {
 "Length":"Độ dài","Short (~4 sentences)":"Ngắn (~4 câu)","Medium (~8)":"Vừa (~8 câu)","Long (~14)":"Dài (~14 câu)",
 "Use words I'm learning":"Dùng từ tôi đang học","✨ Generate passage":"✨ Tạo bài đọc","Title (optional)":"Tiêu đề (tuỳ chọn)",
 "Korean text":"Văn bản tiếng Hàn","Add translations (free auto-translate)":"Thêm bản dịch (tự dịch miễn phí)","Open in reader":"Mở để đọc",
-"My passages":"Bài đọc","← Back":"← Quay lại","Shadow mode":"Nói đuổi","Repeat":"Lặp lại","Speed":"Tốc độ",
+"My passages":"Bài đọc","← Back":"← Quay lại","Shadow mode":"Nói đuổi","✨ AI voice":"✨ Giọng AI","Repeat":"Lặp lại","Speed":"Tốc độ",
 "1× native":"1× bản xứ","Translation":"Bản dịch","Hide Korean":"Ẩn tiếng Hàn","Hide translation":"Ẩn bản dịch","Tap 🎙 to check your pronunciation":"Chạm 🎙 để chấm điểm phát âm","⚡ Basic":"⚡ Cơ bản","Grading":"Chấm điểm","AI grading needs a Gemini key.":"Chấm bằng AI cần Gemini key.","Add key":"Thêm key","How your speaking practice is checked":"Cách chấm phần luyện nói","🎙 Speaking coach":"🎙 Luyện nói",
 "Tap a sentence to play from there. Press space to play/pause.":"Chạm vào câu để phát từ đó. Phím cách để phát/dừng.",
 "Key words":"Từ khoá","+ Add new words to flashcards":"+ Thêm từ mới vào flashcard","✨ Add now":"✨ Thêm ngay",
@@ -2387,7 +2388,7 @@ function loadVoices(){
 }
 let lastU = null, sayTimer = null, lastSaid = 0, wakeAC = null;
 // stop reading aloud, including a word still waiting to start (see speak)
-function ttsCancel(){ clearTimeout(sayTimer); sayTimer = null; if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+function ttsCancel(){ clearTimeout(sayTimer); sayTimer = null; aivStop(); if ("speechSynthesis" in window) speechSynthesis.cancel(); }
 // after a few seconds of silence the speakers / Bluetooth headphones doze off and swallow the first syllable:
 // a short silent sound wakes them before the voice starts
 function wakeAudio(){
@@ -2401,6 +2402,9 @@ function wakeAudio(){
     return true;
   } catch(e){ return false; }
 }
+// strip symbols some voices read aloud; keep . , ? ! for natural pauses & intonation
+const sayText = text => noSpeaker(text)      // dialogue speaker label "민수: "
+  .replace(/[~*_#"“”'‘’()\[\]{}<>…·•\/\\|@^=+]/g, " ").replace(/\s+/g, " ").trim();
 function speak(text, opts){
   opts = opts || {};
   // the Translate screen covers the tab underneath: a card there must not read itself aloud (e.g. a round that opened on reload)
@@ -2420,9 +2424,7 @@ function speak(text, opts){
     if (opts.onend) setTimeout(opts.onend, 800);
     return null;
   }
-  // strip symbols some voices read aloud; keep . , ? ! for natural pauses & intonation
-  const clean = noSpeaker(text)      // dialogue speaker label "민수: "
-    .replace(/[~*_#"“”'‘’()\[\]{}<>…·•\/\\|@^=+]/g, " ").replace(/\s+/g, " ").trim();
+  const clean = sayText(text);
   const u = new SpeechSynthesisUtterance(clean || text);
   u.lang = v.lang || CO.tts; u.rate = S.settings.rate;   // every 🔊 follows Settings → Speed
   // a lone word of 1–3 syllables is over before the speed change is audible: read it a bit slower still
@@ -2436,6 +2438,246 @@ function speak(text, opts){
   if (wait) sayTimer = setTimeout(() => { sayTimer = null; speechSynthesis.speak(u); }, wait);
   else speechSynthesis.speak(u);
   return u;
+}
+
+/* ---------------- AI voice for reading passages (Gemini TTS) ----------------
+   Device voices read a question flat; Gemini's speech model reads like a person (questions rise, statements fall).
+   The free tier allows only a handful of TTS requests a day, so a passage costs ONE request: it is read in one go,
+   then cut into sentences at the pauses between them. Clips are kept on this device (IndexedDB) — listening again is free —
+   and, with Drive sync on, in the app's hidden Drive folder (one small .wav per sentence): another device downloads them
+   instead of spending its own quota.
+   No key, AI voice off, quota used up, offline, or a cut that doesn't line up → the device voice, exactly as before. */
+const AIV = { db: null, mem: new Map(), busy: new Map(), audio: null, url: null, unlocked: false, models: null, off: false, driveMiss: new Set() };
+const AIV_VOICE = "Kore";                          // a clear, warm Gemini voice that speaks every course language
+const AIV_BLOCK = "hangulCards.aiVoiceBlock";      // { until } — out of free requests: device voice until the quota resets
+const AIV_FAIL = "hangulCards.aiVoiceFail";        // passages whose audio couldn't be cut into sentences: don't spend quota on them again
+const AIV_CHUNK = 1200;                            // characters per request: a long passage is read in a few parts
+const aiVoiceOn = () => hasKey() && S.settings.aiVoice !== false && !AIV.off;
+const aivKey = t => `${CUR}|${AIV_VOICE}|${t}`;
+const aivHash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const aivHash2 = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; return h.toString(36); };
+/* ---- the clips on Drive: appDataFolder/voice-<hash>.wav, one per sentence (course + voice + text) ---- */
+const AIV_PRE = "voice-";
+const aivName = k => `${AIV_PRE}${aivHash(k)}${aivHash2(k)}.wav`;
+const aivDrive = () => SY.on && tokValid();
+// [key, blob] for every text whose clip is on Drive
+async function aivFromDrive(texts){
+  const byName = new Map(texts.map(t => [aivName(aivKey(t)), aivKey(t)])), names = [...byName.keys()], out = [];
+  for (let i = 0; i < names.length; i += 25){
+    const q = encodeURIComponent(`(${names.slice(i, i + 25).map(n => `name='${n}'`).join(" or ")}) and trashed=false`);
+    const j = await (await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)&pageSize=100`)).json();
+    for (const f of j.files || []){
+      const k = byName.get(f.name); if (!k || out.some(x => x[0] === k)) continue;
+      const blob = await (await gfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).blob();
+      if (blob.size > 44) out.push([k, new Blob([blob], { type: "audio/wav" })]);
+    }
+  }
+  return out;
+}
+async function aivToDrive(pairs){
+  for (const [k, blob] of pairs){
+    const b = "hc" + Math.random().toString(36).slice(2), meta = JSON.stringify({ name: aivName(k), parents: ["appDataFolder"] });
+    const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: audio/wav\r\n\r\n`, blob, `\r\n--${b}--`]);
+    await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + b }, body });
+  }
+}
+// "Delete all data": the clips on Drive go too
+async function aivDeleteDrive(){
+  let page = "";
+  do {
+    const q = encodeURIComponent(`name contains '${AIV_PRE}' and trashed=false`);
+    const j = await (await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id)&pageSize=1000${page ? "&pageToken=" + page : ""}`)).json();
+    for (const f of j.files || []) await gfetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: "DELETE" });
+    page = j.nextPageToken || "";
+  } while (page);
+}
+function aivBlocked(){ try { const o = JSON.parse(localStorage.getItem(AIV_BLOCK) || "null"); return !!o && Date.now() < o.until; } catch(e){ return false; } }
+function aivBlock(ms){ try { localStorage.setItem(AIV_BLOCK, JSON.stringify({ until: Date.now() + ms })); } catch(e){} }
+// free daily quotas reset at midnight Pacific time
+function aivToReset(){
+  const now = new Date(), pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const next = new Date(pt); next.setHours(24, 0, 0, 0);
+  return Math.max(60000, next - pt + 60000);
+}
+const aivFailed = h => { try { const o = JSON.parse(localStorage.getItem(AIV_FAIL) || "{}"); return Date.now() - (o[h] || 0) < 7 * 864e5; } catch(e){ return false; } };
+function aivMarkFailed(h){
+  try { const o = JSON.parse(localStorage.getItem(AIV_FAIL) || "{}"); o[h] = Date.now();
+    for (const k of Object.keys(o)) if (Date.now() - o[k] > 7 * 864e5) delete o[k];
+    localStorage.setItem(AIV_FAIL, JSON.stringify(o)); } catch(e){}
+}
+function aivDB(){
+  return AIV.db ||= new Promise((res, rej) => {
+    const r = indexedDB.open("growpv-voice", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("clips");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }).catch(() => null);
+}
+async function aivGet(k){
+  if (AIV.mem.has(k)) return AIV.mem.get(k);
+  const db = await aivDB(); if (!db) return null;
+  return new Promise(res => {
+    try { const q = db.transaction("clips").objectStore("clips").get(k);
+      q.onsuccess = () => { if (q.result) AIV.mem.set(k, q.result); res(q.result || null); }; q.onerror = () => res(null); }
+    catch(e){ res(null); }
+  });
+}
+async function aivPut(pairs){
+  pairs.forEach(([k, v]) => AIV.mem.set(k, v));
+  const db = await aivDB(); if (!db) return;
+  try { const tx = db.transaction("clips", "readwrite"); pairs.forEach(([k, v]) => tx.objectStore("clips").put(v, k)); } catch(e){}
+}
+// the key's TTS models, newest Flash first (Pro TTS has no free tier)
+async function aivModels(){
+  if (AIV.models) return AIV.models;
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", { headers: { "x-goog-api-key": S.settings.apiKey.trim() } });
+    if (r.ok){
+      const ids = ((await r.json()).models || []).map(m => m.name.replace(/^models\//, ""))
+        .filter(id => /^gemini-[\d.]+-flash.*tts/.test(id)).sort((a, b) => (modelVer(b) - modelVer(a)) || (isPreview(a) - isPreview(b)));
+      if (ids.length) return AIV.models = ids;
+    }
+  } catch(e){}
+  return ["gemini-3.1-flash-tts-preview"];
+}
+async function aivFetch(model, text){
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 90000);
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST", signal: ac.signal,
+      headers: { "Content-Type": "application/json", "x-goog-api-key": S.settings.apiKey.trim() },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: AIV_VOICE } } } } }) });
+    if (!r.ok){ let body = ""; try { body = await r.text(); } catch(e){} throw Object.assign(new Error("HTTP " + r.status), { status: r.status, body }); }
+    const j = await r.json();
+    const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data);
+    if (!part) throw new Error("no audio");
+    const rate = +(((part.inlineData.mimeType || "").match(/rate=(\d+)/) || [])[1]) || 24000;
+    const bin = atob(part.inlineData.data), pcm = new Int16Array(bin.length >> 1);
+    for (let i = 0; i < pcm.length; i++) pcm[i] = (bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8)) << 16 >> 16;   // 16-bit little-endian
+    return { pcm, rate };
+  } finally { clearTimeout(timer); }
+}
+// cut one reading into n sentences at its n−1 longest pauses; null when the pieces don't match the sentences' lengths
+function aivSplit(pcm, rate, texts){
+  const n = texts.length, fr = Math.round(rate * 0.02), F = Math.floor(pcm.length / fr);
+  if (F < n * 5) return null;
+  const rms = new Float32Array(F); let peak = 0;
+  for (let f = 0; f < F; f++){ let s = 0; for (let i = f * fr; i < (f + 1) * fr; i++) s += pcm[i] * pcm[i]; rms[f] = Math.sqrt(s / fr); peak = Math.max(peak, rms[f]); }
+  const quiet = f => rms[f] < Math.max(peak * 0.04, 80);
+  let a = 0, b = F - 1; while (a < F && quiet(a)) a++; while (b > a && quiet(b)) b--;
+  if (b - a < n * 5) return null;
+  const gaps = [];   // silent runs inside the speech: [start, end) in frames
+  for (let f = a; f <= b; f++) if (quiet(f)){ const s = f; while (f <= b && quiet(f)) f++; if (f - s >= 8) gaps.push([s, f]); }
+  if (gaps.length < n - 1) return null;
+  const cuts = gaps.slice().sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, n - 1).sort((x, y) => x[0] - y[0]);
+  const segs = []; let st = a;
+  for (const g of cuts){ segs.push([st, g[0]]); st = g[1]; }
+  segs.push([st, b + 1]);
+  // each piece's length should follow its sentence's length (a pause inside a long sentence or a skipped line breaks this)
+  const w = texts.map(t => Math.max(2, t.replace(/[\s.,?!:;'"…-]/g, "").length)), W = w.reduce((x, y) => x + y, 0);
+  const tot = segs.reduce((x, s) => x + s[1] - s[0], 0);
+  if (n > 1 && segs.some((s, i) => { const r = (s[1] - s[0]) / (tot * w[i] / W); return r < 0.3 || r > 3; })) return null;
+  return segs.map(([s, e]) => pcm.subarray(Math.max(0, (s - 6) * fr), Math.min(pcm.length, (e + 8) * fr)));
+}
+function aivWav(pcm, rate){
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  return new Blob([buf], { type: "audio/wav" });
+}
+const aivPrompt = lines => `Read this ${CO.en} text aloud like a warm, friendly native speaker talking to a learner: natural, lively intonation — questions rise at the end, statements fall — at a calm, clear pace. Pause for about one second after each line. Read every line exactly as written and nothing else.
+
+${lines.join("\n")}`;
+// make the clips for these sentences: one request per ~AIV_CHUNK characters. Throws on quota / key / network errors
+async function aivMake(texts){
+  const chunks = [[]]; let len = 0;
+  texts.forEach(t => { if (len + t.length > AIV_CHUNK && chunks.at(-1).length){ chunks.push([]); len = 0; } chunks.at(-1).push(t); len += t.length; });
+  const out = [];
+  for (const ch of chunks){
+    const models = await aivModels(); let res, err;
+    for (const m of models){
+      try { res = await aivFetch(m, aivPrompt(ch)); break; }
+      catch(e){ err = e; if (!(e.status === 404 || (e.status === 400 && /not found|not supported/i.test(e.body || "")))) break; }   // retired model: try the next
+    }
+    if (!res) throw err;
+    const segs = aivSplit(res.pcm, res.rate, ch);
+    if (!segs) return null;
+    segs.forEach((pcm, i) => out.push([aivKey(ch[i]), aivWav(pcm, res.rate)]));
+  }
+  return out;
+}
+// a passage's clips (null where there is none): from this device, from Drive (made on another device),
+// or made now when the AI voice is on and has quota left
+async function aivPassage(p, onWait){
+  const texts = p.sentences.map(s => sayText(s.ko));
+  if (S.settings.aiVoice === false) return texts.map(() => null);
+  const have = await Promise.all(texts.map(t => t ? aivGet(aivKey(t)) : null));
+  const miss = [...new Set(texts.filter((t, i) => t && !have[i]))];
+  if (!miss.length || navigator.onLine === false) return have;
+  const h = aivHash(CUR + AIV_VOICE + miss.join("\n"));
+  const fromDrive = aivDrive() && !AIV.driveMiss.has(h);   // looked once this session and it wasn't there: don't ask Drive on every sentence
+  const canMake = aiVoiceOn() && !aivBlocked() && !aivFailed(h);
+  if (!fromDrive && !canMake) return have;
+  if (!AIV.busy.has(h)){
+    AIV.busy.set(h, (async () => {
+      try {
+        let left = miss;
+        if (fromDrive){
+          try {
+            const got = await aivFromDrive(left);
+            if (got.length){ await aivPut(got); const k = new Set(got.map(g => g[0])); left = left.filter(t => !k.has(aivKey(t))); }
+          } catch(e){}
+          if (left.length) AIV.driveMiss.add(h);
+        }
+        if (!left.length || !(aiVoiceOn() && !aivBlocked() && !aivFailed(h))) return;
+        const made = await aivMake(left);
+        if (made){ await aivPut(made); if (aivDrive()) aivToDrive(made).catch(() => {}); }   // upload in the background
+        else aivMarkFailed(h);
+      } catch(e){
+        if (e.status === 429){
+          const daily = /per.?day|daily|PerDay/i.test(e.body || "");
+          aivBlock(daily ? aivToReset() : 65000);
+          if (daily) toast(L("Hết lượt giọng AI miễn phí hôm nay — tạm dùng giọng máy.", "Out of free AI voice for today — using the device voice."));
+        } else if (e.status === 400 || e.status === 403) AIV.off = true;   // key problem: device voice for this session
+      } finally { AIV.busy.delete(h); }
+    })());
+  }
+  if (onWait) onWait();
+  await AIV.busy.get(h);
+  return Promise.all(texts.map(t => t ? aivGet(aivKey(t)) : null));
+}
+// iOS only lets an audio element play later if it first played during a tap: call this from tap handlers
+function aivUnlock(){
+  if (AIV.unlocked || !aiVoiceOn()) return;
+  const a = AIV.audio ||= new Audio();
+  a.src = URL.createObjectURL(aivWav(new Int16Array(240), 24000));
+  a.play().then(() => { AIV.unlocked = true; }).catch(() => {});
+}
+function aivStop(){ const a = AIV.audio; if (a){ a.onended = a.onerror = a.onplaying = null; a.pause(); } }
+function aivPlay(blob, opts, fallback){
+  ttsCancel();
+  const a = AIV.audio ||= new Audio();
+  if (AIV.url) URL.revokeObjectURL(AIV.url);
+  a.src = AIV.url = URL.createObjectURL(blob);
+  a.defaultPlaybackRate = a.playbackRate = S.settings.rate;   // Settings → Speed, without changing the pitch
+  a.preservesPitch = a.webkitPreservesPitch = true;
+  let done = false;
+  const end = e => { if (done) return; done = true; aivStop(); lastSaid = Date.now(); if (opts.onend) opts.onend(e); };
+  a.onplaying = () => { a.onplaying = null; if (opts.onstart) opts.onstart(); };
+  a.onended = end; a.onerror = () => { if (!done){ done = true; aivStop(); fallback(); } };
+  a.play().catch(() => { if (!done){ done = true; aivStop(); fallback(); } });   // blocked or broken: the device voice instead
+}
+// a sentence of a passage: the AI voice when there is (or can be made) a clip, otherwise the device voice.
+// stale(): true once the reader moved on while the clip was being made
+async function sayLine(p, i, opts, stale, onWait){
+  const s = p.sentences[i]; if (!s) return;
+  let clips = null;
+  try { clips = await aivPassage(p, onWait); } catch(e){}
+  if (stale && stale()) return;
+  const clip = clips && clips[i];
+  if (clip) aivPlay(clip, opts, () => speak(s.ko, opts));
+  else speak(s.ko, opts);
 }
 
 /* ---------------- AI (free: Gemini key, or copy/paste into any chatbot) ---------------- */
@@ -4201,6 +4443,7 @@ function pausePlayer(){ P.token++; P.playing = false; clearTimers(); ttsCancel()
 // single: a tapped sentence plays just itself (repeats/shadow included) and stops; ▶ ⏮ ⏭ keep going through the passage
 function playFrom(i, single){
   if (!curP) return;
+  aivUnlock();
   pausePlayer();
   P.single = !!single;
   P.idx = Math.max(0, Math.min(i, curP.sentences.length - 1)); P.rep = 0; P.playing = true; setPlayIcon();
@@ -4214,8 +4457,11 @@ function playCurrent(){
   markSentence(P.idx);
   $("#pTurn").textContent = "";
   let started = Date.now();
-  speak(s.ko, { keepPlayer: true, onstart: () => { started = Date.now(); },
-    onend: () => { if (tok !== P.token || !P.playing) return; afterSentence(Date.now() - started); } });
+  // the AI voice is made for the whole passage on the first ▶ (a few seconds), then every sentence plays at once
+  sayLine(curP, P.idx, { keepPlayer: true, onstart: () => { started = Date.now(); $("#pTurn").textContent = ""; },
+    onend: () => { if (tok !== P.token || !P.playing) return; afterSentence(Date.now() - started); } },
+    () => tok !== P.token || !P.playing,
+    () => { if (tok === P.token) $("#pTurn").textContent = L("✨ Đang tạo giọng AI cho bài này…", "✨ Making the AI voice for this passage…"); });
 }
 function afterSentence(dur){
   const reps = +$("#pRep").value;
@@ -4240,9 +4486,19 @@ function afterSentence(dur){
 $("#pPlay").onclick = () => {
   if (!curP) return;
   if (P.playing) pausePlayer();
-  else { P.single = false; P.playing = true; setPlayIcon(); playCurrent(); }  // resumes from the start of the current sentence
+  else { aivUnlock(); P.single = false; P.playing = true; setPlayIcon(); playCurrent(); }  // resumes from the start of the current sentence
 };
-$("#pOptBtn").onclick = e => { e.stopPropagation(); const open = $("#pOpts").classList.toggle("hidden") === false; $("#pOptBtn").setAttribute("aria-expanded", open); };
+$("#pOptBtn").onclick = e => { e.stopPropagation(); syncAiVoice(); const open = $("#pOpts").classList.toggle("hidden") === false; $("#pOptBtn").setAttribute("aria-expanded", open); };
+// ✨ AI voice: Gemini reads the passage with natural intonation (needs a key; on by default with one)
+function syncAiVoice(){
+  $("#pAiVoice").checked = aiVoiceOn();
+  $("#pAiVoiceRow").title = !hasKey() ? L("Cần Gemini key — giọng AI đọc tự nhiên, câu hỏi lên giọng", "Needs a Gemini key — a natural AI voice, questions rise")
+    : L("Giọng AI đọc tự nhiên (lưu trong máy). Hết lượt miễn phí thì tự dùng giọng máy.", "A natural AI voice (kept on this device). When free requests run out, the device voice is used.");
+}
+$("#pAiVoice").onchange = e => {
+  if (e.target.checked && !hasKey()){ e.target.checked = false; toast(L("Giọng AI cần Gemini key — xem Cài đặt", "The AI voice needs a Gemini key — see Settings")); return; }
+  S.settings.aiVoice = e.target.checked; AIV.off = false; save();
+};
 document.addEventListener("click", e => { if (!$("#pOpts").classList.contains("hidden") && !e.target.closest("#pOpts")) { $("#pOpts").classList.add("hidden"); $("#pOptBtn").setAttribute("aria-expanded", false); } });
 // while the speaking coach is open, ⏮ ⏭ move it between sentences (the bar is always on screen); otherwise they play
 const coachStep = d => { const j = C.i + d; if (j >= 0 && j < curP.sentences.length) openCoach(j); };
@@ -4315,7 +4571,13 @@ function openCoach(i){
 function setMic(row, open){ const b = row.querySelector(".smic"); if (!b) return; b.innerHTML = ic(open ? "x" : "microphone"); b.title = open ? L("Đóng", "Close") : L("Luyện nói câu này", "Practice speaking this sentence"); }
 function closeCoach(){ cancelRec(); C.tok++; C.busy = false; $("#coach").classList.add("hidden"); $("#rdHint").classList.remove("hidden"); $$("#sentList .sent.coaching").forEach(x => { x.classList.remove("coaching"); setMic(x, false); }); C.i = -1; }
 $("#cClose").onclick = closeCoach;
-$("#cListen").onclick = () => { if (curP && C.i >= 0) speak(curP.sentences[C.i].ko); };
+$("#cListen").onclick = () => {
+  if (!curP || C.i < 0) return;
+  aivUnlock(); stopPlayer(true);
+  const i = C.i, tok = C.tok;
+  const msg = L("✨ Đang tạo giọng AI…", "✨ Making the AI voice…"), clear = () => { if ($("#cStatus").textContent === msg) $("#cStatus").textContent = ""; };
+  sayLine(curP, i, { onstart: clear, onend: clear }, () => { const gone = C.i !== i || C.tok !== tok; if (gone) clear(); return gone; }, () => { $("#cStatus").textContent = msg; });
+};
 $("#cMine").onclick = () => { if (C.url) new Audio(C.url).play(); };
 $("#cRec").onclick = () => { if (C.busy) return; (C.rec && C.rec.state === "recording") || C.recog ? stopRec() : startRec(); };
 
@@ -5028,6 +5290,7 @@ $("#resetBtn").onclick = async () => {
       const q = encodeURIComponent(`name='${DRIVE_FILE}' and trashed=false`);
       const j = await (await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`)).json();
       for (const f of j.files || []) await gfetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: "DELETE" });
+      await aivDeleteDrive();
     } catch(e){
       busy(b, false); b.textContent = "Delete all data";
       toast("⚠️ " + L("Chưa xoá được bản trên Drive (" + e.message + ") — chưa xoá gì cả", "Couldn't delete the Drive copy (" + e.message + ") — nothing was deleted"));
@@ -5040,6 +5303,8 @@ $("#resetBtn").onclick = async () => {
   SY = { clientId: "", on: false, last: 0, fileId: "" }; try { localStorage.removeItem(SYNC_KEY); } catch(e){}
   const keep = { uiLang: S.settings.uiLang, course: S.settings.course };   // this device's language + course stay
   S = defaults(); Object.assign(S.settings, keep);
+  { const db = AIV.db; AIV.db = null; AIV.mem.clear();   // the AI voice clips on this device (an open connection would block the delete)
+    Promise.resolve(db).then(d => { if (d) d.close(); indexedDB.deleteDatabase("growpv-voice"); }).catch(() => {}); }
   takeSnap(); save();   // fresh snapshot first, so the wipe leaves no tombstones that a later sync would spread
   b.textContent = "Delete all data"; setCloud("off"); renderSettings(); toast(L("Đã xoá toàn bộ dữ liệu, đồng bộ Drive và key", "All data, Drive sync and key deleted"));
 };

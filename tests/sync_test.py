@@ -48,7 +48,7 @@ window.fetch = async (url, opts = {}) => {
   if (url.includes("/upload/")) { window.__uploads.push(JSON.parse(opts.body)); return json({ id: "F1" }); }
   if (m === "DELETE") { window.__deleted.push(url.split("/files/")[1]); return new Response(null, { status: 204 }); }
   if (url.includes("alt=media")) return json(window.__remote);
-  if (url.includes("/files?")) return json({ files: [{ id: "F1" }] });
+  if (url.includes("/files?")) return json({ files: decodeURIComponent(url).includes("voice-") ? [] : [{ id: "F1" }] });   // AI voice clips: none here
   return json({});
 };
 """ % (json.dumps(json.dumps(st)), json.dumps(remote), "true" if drive_fail else "false")
