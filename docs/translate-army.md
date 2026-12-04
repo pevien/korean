@@ -106,7 +106,9 @@ The mic is only open during a turn. It is paused while a translation is being re
 
 ### ⚡ Basic (free)
 
-- **Recognition:** the browser's speech recognition (Chrome/Safari). Recognition needs internet. On Android, repeated partial results are de-duplicated.
+- **Recognition:** the browser's speech recognition (Chrome/Safari). Recognition needs internet.
+  - **ARMY listens continuously, Android included.** In one-sentence mode Android stopped at every short pause and restarted, and what was said during the restart was lost: a live came out as one word per sentence. Android repeats earlier text in continuous mode (each result holds the whole text so far, or old results are sent again from index 0); those repeats are dropped.
+  - **Translate on Android** keeps one-sentence mode: the recogniser ending is what ends the turn.
 - **When a sentence counts as finished:**
   - **ARMY:** after the words stop changing for 0.9–1.1 s.
   - **Translate:** a turn ends after a 1.5 s pause.

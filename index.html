@@ -7515,15 +7515,23 @@ function arFlushPending(r){
 }
 function arStartFree(){
   const r = new SR(), snap = r.snap = arSnap(); r.lang = AR_LANGS[snap.from][3]; r.interimResults = true; r.maxAlternatives = 1;
-  r.continuous = !isAndroid;   // Android repeats earlier results in continuous mode
+  r.pending = ""; r.done = []; r.seg = ""; r.turnId = AR.turn ? AR.turnId : 0;
+  // BTS Live keeps listening, Android too: there one-sentence mode stops at every short pause and restarts (with a beep),
+  // and whatever is said during the restart is lost — on a fast live that left only scattered words.
+  // Android repeats earlier text in continuous mode; the handling below drops the repeats.
+  // The interpreter on Android keeps one-sentence mode: the recogniser ending is what ends the turn there.
+  r.continuous = !isAndroid || !r.turnId;
   // Android can also mark every step of a sentence as final ("Rất", "Rất vui", "Rất vui được gặp bạn"):
   // hold the final one; a longer version replaces it, and it's added once the recogniser ends, a new sentence starts, or it goes quiet
-  r.pending = ""; r.done = []; r.seg = ""; r.turnId = AR.turn ? AR.turnId : 0;
+  r.fin = 0;   // results before this index in the current session were already handled (Android can re-send them from 0)
+  r.onstart = () => { r.fin = 0; };
   r.onresult = ev => {
     let interim = "";
     for (let i = ev.resultIndex; i < ev.results.length; i++){
       const res = ev.results[i];
       if (res.isFinal){
+        if (i < r.fin) continue;
+        r.fin = i + 1;
         const t = res[0].transcript.trim(); if (!t) continue;
         if (AR.recog !== r) arTake(r, t);   // the late final one after Stop / ⇄
         else { if (r.pending && !arNorm(t).startsWith(arNorm(r.pending))) arFlushPending(r); r.pending = t; }
@@ -7545,7 +7553,7 @@ function arStartFree(){
     else if (ev.error === "network") arUI(L("⚠️ Cần có mạng để nhận giọng nói", "⚠️ Speech recognition needs internet"));
   };
   r.onend = () => {
-    arFlushPending(r);
+    arFlushPending(r); r.fin = 0;   // the next session numbers its results from 0 again
     if (!AR.on || AR.recog !== r) return;
     if (r.turnId && AR.turnHeard) return arEndTurn();   // the recogniser heard the sentence out (Android stops after each one)
     try { r.start(); } catch(e){ setTimeout(() => { if (AR.on && AR.recog === r) try { r.start(); } catch(e){} }, 400); }
