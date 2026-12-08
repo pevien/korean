@@ -10,7 +10,7 @@
 | `manifest.webmanifest` | PWA manifest: name "Grow with PV", standalone display, theme `#4f46e5`, background `#12131a` |
 | `icon-*.png`, `apple-touch-icon.png` | App icons; the 512 px icon also has a maskable version |
 
-**Deployment:** the app is plain static files on GitHub Pages at <https://pevien.github.io/korean/>, so pushing to `main` publishes it. When a change touches the app shell, bump `CACHE` in `sw.js` (currently `hangul-v82`). Old caches are then removed on activate.
+**Deployment:** the app is plain static files on GitHub Pages at <https://pevien.github.io/korean/>, so pushing to `main` publishes it. When a change touches the app shell, bump `CACHE` in `sw.js` (currently `hangul-v85`). Old caches are then removed on activate.
 
 ## Views and navigation
 
@@ -118,7 +118,7 @@ S
 
 | Cache | Contents |
 |---|---|
-| `hangul-v82` | The app shell |
+| `hangul-v85` | The app shell |
 | `hangul-notify` | The snapshot of what is due (`./__notify-state`) that the service worker reads for reminders |
 
 ## Interface language (i18n)
@@ -193,3 +193,13 @@ Test: `tests/consistency_test.py` checks the cache named here matches `sw.js`, e
 - `askAI()` uses the key when there is one. Otherwise it opens the copy/paste dialog (`manualAI`).
 - `extractJSON()` pulls the JSON out of either kind of reply.
 - **Feedback language:** feedback is requested in the UI language, and `fixFeedbackLang()` corrects replies that come back in the wrong language.
+
+## Photo picker
+
+Every "add a photo" spot (Vocab → Screenshot, Reading → Screenshot, the tutor's 📷) calls `pickImage(cb)`. A plain `<input type="file" accept="image/*">` on Android opens the system photo picker, which has no camera and no paste, and a phone has no Ctrl+V. So the app shows its own sheet (`#picModal`, above the tutor) with:
+
+- **Take a photo:** `#picCam`, `capture="environment"`. Shown only on touch screens (`pointer: coarse`); on a laptop it would just open the file dialog again.
+- **Choose a photo:** `#picLib`, the normal image input.
+- **Paste a copied image:** `navigator.clipboard.read()`, called from the tap. Hidden when the browser has no `clipboard.read`; a toast says so when the clipboard holds no image.
+
+Back, Escape, ✕ and the backdrop close it. Test: `tests/tutor_test.py` (scenario D).

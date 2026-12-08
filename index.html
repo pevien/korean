@@ -857,6 +857,9 @@ input[type=search]{border-radius:var(--r-pill);padding-left:18px;padding-right:1
 .modal .sheet{background:var(--card);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow:auto;border-radius:var(--radius) var(--radius) 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 @media (min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:var(--radius)}}
 .modal textarea{min-height:90px;font-size:13px}
+#picModal{z-index:50}   /* above the tutor (35) */
+#picSheet .ar-pick{margin-bottom:8px;border-color:var(--line);box-shadow:none}
+#picSheet .ar-pick:last-child{margin-bottom:0}
 .steps{margin:0 0 6px;padding-left:20px;font-size:14px}
 .steps li{margin:4px 0}
 .spinner{display:inline-block;width:1.1em;height:1.1em;border:max(2px,.14em) solid currentColor;border-right-color:transparent;border-radius:var(--r-pill);animation:spin .8s linear infinite;vertical-align:-.2em;margin-right:6px;flex:0 0 auto;box-sizing:border-box}   /* the size of an icon in the same text */
@@ -1112,7 +1115,6 @@ body.tu-on .toast{z-index:36}
       <p class="small muted" style="margin-top:0" id="shotDesc">AI reads the words and their meanings from a photo — printed or handwritten.</p>
       <div class="hidden" id="shotTip" data-noi18n></div>
       <div class="drop" id="drop">Tap to choose or take a photo<br><span class="small">or paste an image (Ctrl/Cmd+V)</span><div id="shotImg"></div></div>
-      <input type="file" id="shotFile" accept="image/*" class="hidden">
       <div id="ocrStatus" class="small muted hidden" style="margin-top:10px"></div>
     </div>
 
@@ -1180,7 +1182,6 @@ body.tu-on .toast{z-index:36}
           <p class="small muted" style="margin-top:0" id="rdShotDesc">AI reads the Korean text from a photo — printed or handwritten.</p>
           <div class="hidden" id="rdShotTip" data-noi18n></div>
           <div class="drop" id="rdDrop">Tap to choose or take a photo<br><span class="small">or paste an image (Ctrl/Cmd+V)</span><div id="rdShotImg"></div></div>
-          <input type="file" id="rdShotFile" accept="image/*" class="hidden">
           <div id="rdOcrStatus" class="small muted hidden" style="margin-top:10px"></div>
           <div id="rdShotRes" class="hidden rd-lite" data-noi18n>
             <input class="tt" lang="ko"><input class="tm">
@@ -1381,9 +1382,12 @@ body.tu-on .toast{z-index:36}
     <button class="tu-ib" id="tuMic"><svg class="i" aria-hidden="true"><use href="#i-microphone"/></svg></button>
     <button class="tu-ib send" id="tuSend"><svg class="i" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
   </div>
-  <input type="file" id="tuFile" accept="image/*" hidden>
 </div>
 
+<!-- one photo picker for every "add a photo" spot: Android's photo picker has no camera and no paste, so the app offers all three -->
+<div class="modal hidden" id="picModal" role="dialog" aria-modal="true" data-noi18n><div class="sheet" id="picSheet"></div></div>
+<input type="file" id="picCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="picLib" accept="image/*" hidden>
 <div class="modal hidden" id="courseModal" role="dialog" aria-modal="true" data-noi18n><div class="sheet" id="courseSheet"></div></div>
 <div class="modal hidden" id="aiModal"><div class="sheet">
   <div class="row"><h2 style="margin:0">Use a free chatbot</h2><button class="icon-btn" style="flex:0 0 auto" id="mCancel" title="Close" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -3982,9 +3986,40 @@ $("#prevAdd").onclick = async () => {
   $("#ocrStatus").classList.add("hidden");
 };
 
+/* ---------------- photo picker: take a photo / choose one / paste a copied one ---------------- */
+// Android's photo picker (opened by a plain image input) offers neither the camera nor the clipboard, and a phone has no Ctrl+V.
+let picCb = null;
+function pickImage(cb){
+  picCb = cb;
+  const cam = matchMedia("(pointer:coarse)").matches;   // a laptop has no camera app to open: capture would just show the file dialog again
+  const paste = !!navigator.clipboard?.read;
+  const row = (id, icon, name, d) => `<button class="ar-pick" id="${id}"><span class="i"><svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg></span><span class="tx"><b>${name}</b><span class="d">${d}</span></span></button>`;
+  $("#picSheet").innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0">${L("Thêm ảnh", "Add a photo")}</h2><button class="icon-btn" style="flex:0 0 auto" id="picX" title="${L("Đóng", "Close")}" aria-label="${L("Đóng", "Close")}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>`
+    + (cam ? row("picCamB", "camera", L("Chụp ảnh", "Take a photo"), L("Mở camera", "Open the camera")) : "")
+    + row("picLibB", "upload-simple", L("Chọn ảnh có sẵn", "Choose a photo"), L("Từ thư viện ảnh hoặc tệp", "From your gallery or files"))
+    + (paste ? row("picPasteB", "clipboard-text", L("Dán ảnh đã chép", "Paste a copied image"), L("Ảnh bạn vừa chép hoặc chụp màn hình", "An image you just copied")) : "");
+  $("#picX").onclick = closePic;
+  if (cam) $("#picCamB").onclick = () => { closePic(true); $("#picCam").click(); };
+  $("#picLibB").onclick = () => { closePic(true); $("#picLib").click(); };
+  if (paste) $("#picPasteB").onclick = async () => {
+    try {
+      for (const it of await navigator.clipboard.read()){
+        const type = it.types.find(t => t.startsWith("image/"));
+        if (type){ const blob = await it.getType(type); closePic(true); return picDone(new File([blob], "pasted." + (type.split("/")[1] || "png"), { type })); }
+      }
+      toast(L("Chưa có ảnh nào được chép", "No copied image"));
+    } catch(e){ toast(L("Không đọc được ảnh đã chép", "Couldn't read the copied image")); }
+  };
+  $("#picModal").classList.remove("hidden");
+}
+function closePic(keep){ $("#picModal").classList.add("hidden"); if (!keep) picCb = null; }
+function picDone(file){ const cb = picCb; picCb = null; if (file && cb) cb(file); }
+$("#picModal").onclick = e => { if (e.target === $("#picModal")) closePic(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#picModal").classList.contains("hidden")) closePic(); });
+for (const id of ["#picCam", "#picLib"]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; picDone(f); };
+
 /* ---------------- photos (Gemini) ---------------- */
-$("#drop").onclick = () => $("#shotFile").click();
-$("#shotFile").onchange = e => { const f = e.target.files[0]; if (f) runOCR(f); e.target.value = ""; };
+$("#drop").onclick = () => pickImage(runOCR);
 document.addEventListener("paste", e => {
   if ($("#v-add").classList.contains("hidden")) return;
   if (e.target.closest && e.target.closest("input, textarea") && e.clipboardData?.types.includes("text/plain")) return;
@@ -4142,8 +4177,7 @@ Return JSON exactly like: {"title":"<short ${CO.en} title>","titleMean":"<${lang
   } catch(e){ if (e.message !== "cancelled") toast("⚠️ " + e.message); }
   busy(b, false);
 };
-$("#rdDrop").onclick = () => $("#rdShotFile").click();
-$("#rdShotFile").onchange = e => { const f = e.target.files[0]; if (f) rdOCR(f); e.target.value = ""; };
+$("#rdDrop").onclick = () => pickImage(rdOCR);
 document.addEventListener("paste", e => {
   if ($("#rdNewCard").offsetParent === null || $("#rs-ai").offsetParent !== null) return;   // "Add my own" or "Screenshot"
   if (e.target.closest && e.target.closest("input, textarea") && e.clipboardData?.types.includes("text/plain")) return;
@@ -8378,8 +8412,7 @@ async function tuAttach(file){
   try { tuAttSet({ url: URL.createObjectURL(file), b64: await imageB64(file, 1600) }); $("#tuIn").focus(); }
   catch(e){ toast(L("Không mở được ảnh này", "Couldn't open that image")); }
 }
-$("#tuPic").onclick = () => $("#tuFile").click();
-$("#tuFile").onchange = e => { tuAttach(e.target.files[0]); e.target.value = ""; };
+$("#tuPic").onclick = () => pickImage(tuAttach);
 $("#tuIn").addEventListener("paste", e => {
   const item = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith("image/"));
   if (item){ e.preventDefault(); e.stopPropagation(); tuAttach(item.getAsFile()); }   // not the Add-words screenshot reader underneath
@@ -8552,6 +8585,7 @@ tuSync();
 function appBack(){
   const vis = el => !!el && el.getClientRects().length > 0;   // offsetParent is null for fixed sheets (the coach on a phone)
   if (!$("#aiModal").classList.contains("hidden")) { $("#mCancel").click(); return true; }
+  if (!$("#picModal").classList.contains("hidden")) { closePic(); return true; }
   if (!$("#courseModal").classList.contains("hidden")) { closeCourses(); return true; }
   if ($("#wordList .menu")) { closeWordMenu(); return true; }
   if (!$("#pOpts").classList.contains("hidden")) { $("#pOpts").classList.add("hidden"); $("#pOptBtn").setAttribute("aria-expanded", false); return true; }

@@ -12,7 +12,7 @@ A floating 💬 bubble in the bottom-right corner opens a chat with an AI tutor.
 
 - **Typing.**
 - **Voice:** 🎙, then ⏹ to send, up to 60 s.
-- **Photo:** 📷, or paste an image into the box. It is sent as JPEG together with any typed text.
+- **Photo:** 📷 opens the photo sheet: **Take a photo** (phones only), **Choose a photo**, or **Paste a copied image**. An image can also be pasted into the box. It is sent as JPEG together with any typed text.
 
 ## Who the tutor is
 

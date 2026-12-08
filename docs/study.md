@@ -170,7 +170,7 @@ Open it from "+ Add words". It has four tabs. Before anything is added, a **prev
 | **✨ AI** | Enter a topic, or pick one of 15 topic chips plus one course-specific chip (e.g. "K-drama phrases"). Choose a Level and How many (3–40, default 10). Results skip words you already have; the prompt also sends your 400 most recent words so they aren't suggested. **Needs a key** (otherwise copy/paste fallback). |
 | **Single** | Fill in the word and its meaning. **Fill meaning** translates for free. Words not written in the course's script are rejected. |
 | **Paste list** | One word per line. Separate the word and its meaning with `-`, `:`, `=` or a tab. Lines without a meaning are translated automatically. |
-| **Screenshot** | Choose or take a photo, or paste an image with Ctrl/Cmd+V. Gemini reads the words, keeping the layout and skipping headings and romanisation. **Needs a key.** |
+| **Screenshot** | Tap the box: a sheet offers **Take a photo** (camera; phones only), **Choose a photo** (gallery or files) and **Paste a copied image** (reads the clipboard; shown where the browser allows it). Ctrl/Cmd+V also pastes an image. Gemini reads the words, keeping the layout and skipping headings and romanisation. **Needs a key.** |
 
 **Paste list details** (`parseLines` / `parseLinesOther`):
 

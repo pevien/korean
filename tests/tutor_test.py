@@ -152,12 +152,20 @@ def D(page):
     page.click("#tuFab")
     png = os.path.join(SP, "pic.png")
     page.screenshot(path=png, clip={"x": 0, "y": 0, "width": 200, "height": 120})
-    page.set_input_files("#tuFile", png); page.wait_for_selector("#tuAtt img")
+    page.click("#tuPic"); page.click("#picLibB"); page.set_input_files("#picLib", png); page.wait_for_selector("#tuAtt img")
     body = ask(page, "Chữ này đọc sao?")
     parts = body["contents"][0]["parts"]
     check("D: image + text sent", parts[0].get("inline_data", {}).get("mime_type") == "image/jpeg" and parts[-1]["text"] == "Chữ này đọc sao?")
     check("D: preview cleared, photo in bubble", page.is_hidden("#tuAtt") and page.query_selector("#tuList .tu-m.me img"))
     page.screenshot(path=f"{SP}/D-photo.png")
+    # the picker's "Paste a copied image": reads the clipboard (faked) and attaches it like a chosen file
+    page.evaluate("""p => fetch(p).then(r => r.blob()).then(b => { navigator.clipboard.read = async () => [{ types: ["image/png"], getType: async () => b }]; })""", "data:image/png;base64," + __import__("base64").b64encode(open(png, "rb").read()).decode())
+    page.click("#tuPic")
+    check("D: picker offers choose + paste (no camera on a laptop)", page.is_visible("#picLibB") and page.is_visible("#picPasteB") and not page.query_selector("#picCamB"))
+    page.screenshot(path=f"{SP}/D-picker.png")
+    page.click("#picPasteB"); page.wait_for_selector("#tuAtt img")
+    check("D: pasted image attached, picker closed", page.is_hidden("#picModal"))
+    page.click("#tuAttX")
 
 def E(page):
     """During a study round on a phone the bubble floats above the answer sheet, not on top of it."""

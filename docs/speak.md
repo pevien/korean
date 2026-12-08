@@ -52,7 +52,7 @@ There are three sources:
 **Screenshot**
 
 - **Requires a Gemini key.**
-- Pick or take a photo, or paste one with Ctrl/Cmd+V.
+- Tap the box: a sheet offers **Take a photo** (camera; phones only), **Choose a photo** (gallery or files) and **Paste a copied image** (reads the clipboard; shown where the browser allows it). Ctrl/Cmd+V also pastes an image.
 - **What Gemini does:**
   - Copies the sentences exactly.
   - Pairs each with the translation printed on the page, or writes one.
