@@ -1,8 +1,9 @@
 """Speak → Talk with AI — end-to-end tests (see docs/speak.md, "Talk with AI").
 
 Drives the real index.html in headless Chromium. Gemini and the microphone are faked, so it needs
-no key, no mic and no network. Checks the one-call turn (heard + grading + reply), the prompt's
-"keep their mistakes" rules and history, the empty-heard retry, hints, the summary and the history list.
+no key, no mic and no network. Checks both ways a turn is heard (Settings switch): two steps (default:
+transcribe with only the AI's last line in view, then grade that transcript as final) and one call (heard +
+grading + reply), the "keep their mistakes" rules and history, the empty-heard retry, hints, the summary and the history list.
 
 Run from the repo root (add scenario letters to run only those, e.g. `... talk_test.py B`):
     .venv/bin/python tests/talk_test.py
@@ -28,16 +29,16 @@ BAD = { "heard": "I want big size", "ok": False, "fix": "I'd like a large one, p
         "ko": "Large it is. For here or to go?", "koMean": "Cỡ lớn nhé. Uống ở đây hay mang đi?" }
 SILENT = { "heard": "", "ok": False, "fix": "", "why": "", "mean": "", "score": 0, "pron": "", "issues": [], "ko": "", "koMean": "" }
 
-def init(key="FAKE", talks=None):
+def init(key="FAKE", talks=None, two=True):
     st = { "cards": [], "talks": talks or [],
-           "settings": { "course": "en", "apiKey": key, "uiLang": "vi", "model": "gemini-3.5-flash-lite", "newPerDay": 0, "talkTts": False } }
+           "settings": { "course": "en", "apiKey": key, "uiLang": "vi", "model": "gemini-3.5-flash-lite", "newPerDay": 0, "talkTts": False, "talkHear2": two } }
     return r"""
 if (!sessionStorage.getItem("seeded")) {
   sessionStorage.setItem("seeded", "1");
   localStorage.setItem("hangulCards.v1", %s);
   localStorage.setItem("hangulCards.welcomed", "1");
 }
-window.__calls = []; window.__turns = []; window.__open = %s;
+window.__calls = []; window.__turns = []; window.__open = %s; window.__turnDelay = 150;
 const realFetch = window.fetch;
 window.fetch = async (url, opts) => {
   if (String(url).includes("generativelanguage")) {
@@ -46,8 +47,9 @@ window.fetch = async (url, opts) => {
     const kind = p.startsWith("Transcribe this") ? "hear" : p.includes("Start the conversation now") ? "open"
       : p.includes("learner's next turn") ? "turn" : p.includes("learner is stuck") ? "hint" : p.includes("has words in another language mixed in") ? "relang" : "other";
     window.__calls.push({ kind, p, audio: parts.filter(x => x.inline_data).map(x => x.inline_data.mime_type), cfg: body.generationConfig });
-    await new Promise(r => setTimeout(r, 150));
+    await new Promise(r => setTimeout(r, kind === "turn" ? window.__turnDelay : 150));
     const out = kind === "open" ? window.__open : kind === "turn" ? (window.__turns.shift() || {})
+      : kind === "hear" ? { heard: (window.__turns[0] || {}).heard || "" }
       : kind === "relang" ? { t: JSON.parse(p.slice(p.lastIndexOf("\n[") + 1)).map(x => "FIXED: " + x) }
       : kind === "hint" ? { ask: "Họ hỏi bạn muốn uống gì.", hints: [{ ko: "A latte, please.", mean: "Cho một ly latte." }, { ko: "Can I get a tea?", mean: "Cho tôi trà." }, { ko: "I'd like an iced americano.", mean: "Cho americano đá." }, { ko: "extra", mean: "x" }] }
       : {};
@@ -101,7 +103,7 @@ def A(page):
     check("A: the key button opens Settings", page.is_visible("#setKey"))
 
 def B(page):
-    """A scene: opening line in character; a correct turn (✅) then a wrong one (✏️ fix + reason); each turn is ONE call with the audio, the history and the keep-mistakes rules."""
+    """One-call mode (switch off): opening line in character; a correct turn (✅) then a wrong one (✏️ fix + reason); each turn is ONE call with the audio, the history and the keep-mistakes rules."""
     start_cafe(page)
     op = calls(page, "open")
     check("B: opening asked once, in the café role", len(op) == 1 and "barista" in op[0]["p"], op and op[0]["p"][:200])
@@ -249,12 +251,55 @@ def K(page):
     m = mine(page)
     check("K: digits vs words → ✅, no correction", m and m[0].query_selector(".ok") and not m[0].query_selector(".fix"), m and m[0].inner_html()[:200])
     check("K: real mistake still corrected", len(m) > 1 and m[1].query_selector(".fix") and "I want two lattes." in m[1].inner_text(), len(m))
-    check("K: prompt spells numbers out", "never use digits" in calls(page, "turn")[0]["p"])
+    check("K: transcription spells numbers out", "never use digits" in calls(page, "hear")[0]["p"])
+
+def L(page):
+    """Two steps (default): a transcription-only call that sees the AI's last line but not the conversation or any grading,
+    shown at once; then the grading call takes that transcript as final; silence stops after step 1."""
+    start_cafe(page)
+    page.evaluate("window.__turnDelay = 1500")
+    page.evaluate(f"window.__turns.push({json.dumps(BAD)})")
+    page.click("#tkRec"); page.wait_for_timeout(1000); page.click("#tkRec")
+    page.wait_for_function("window.__calls.some(c => c.kind === 'turn')", timeout=5000); page.wait_for_timeout(200)
+    m = mine(page)
+    check("L: heard shown while grading", m and BAD["heard"] in m[-1].inner_text() and m[-1].query_selector(".spinner"), m and m[-1].inner_html()[:200])
+    ready(page); page.wait_for_timeout(200)
+    h, t = calls(page, "hear"), calls(page, "turn")
+    check("L: transcribe first, then grade", [c["kind"] for c in calls(page) if c["kind"] in ("hear", "turn")] == ["hear", "turn"], [c["kind"] for c in calls(page)])
+    hp = h[0]["p"] if h else ""
+    check("L: step 1 sees the AI's last line", OPEN["ko"] in hp, hp[:400])
+    check("L: step 1 has no conversation and no grading", "CONVERSATION SO FAR" not in hp and '"fix"' not in hp and "barista" not in hp, hp)
+    check("L: step 1 keeps mistakes, no borrowing", "never fix grammar" in hp and "Never borrow words from it" in hp)
+    check("L: step 1 has the recording", h and h[0]["audio"] == ["audio/wav"])
+    tp = t[0]["p"] if t else ""
+    check("L: step 2 gets the transcript as final", f'HEARD: "{BAD["heard"]}"' in tp and "That transcript is final" in tp, tp[-1500:])
+    check("L: step 2 doesn't transcribe again", '"heard":""' not in tp and "Listen carefully" not in tp)
+    check("L: step 2 still has the recording for pronunciation", t and t[0]["audio"] == ["audio/wav"])
+    m = mine(page); txt = m[-1].inner_text() if m else ""
+    check("L: the graded turn shows the fix", BAD["fix"] in txt and BAD["why"] in txt, txt)
+    page.evaluate("window.__turnDelay = 150")
+    n = len(calls(page, "turn"))
+    say(page, SILENT)
+    check("L: silence → Không nghe rõ, no grading call", "Không nghe rõ" in page.inner_text("#tkStatus") and len(calls(page, "turn")) == n, page.inner_text("#tkStatus"))
+    page.screenshot(path=f"{SP}/L-two-step.png", full_page=True)
+
+def M(page):
+    """The Settings switch: shown in the AI card, on by default; turning it off goes back to one call per turn."""
+    page.click('nav [data-v="set"]'); page.wait_for_timeout(300)
+    c = page.query_selector("#setTalkHear2")
+    check("M: switch in Settings, on", c and c.is_checked())
+    c.click(); page.wait_for_timeout(100)
+    check("M: off is saved", saved(page)["settings"].get("talkHear2") is False)
+    page.click('nav [data-v="read"]'); page.wait_for_timeout(300)
+    page.click('#spHome .sp-pick[data-s="talk"]'); page.wait_for_timeout(300)
+    start_cafe(page)
+    say(page, GOOD)
+    check("M: off → one call, no transcription first", len(calls(page, "turn")) == 1 and not calls(page, "hear"), [c["kind"] for c in calls(page)])
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
         run(pw, "A", A, key="")
-        run(pw, "B", B)
+        run(pw, "B", B, two=False)
         run(pw, "C", C)
         run(pw, "D", D)
         run(pw, "E", E)
@@ -262,8 +307,10 @@ if __name__ == "__main__":
         run(pw, "G", G, talks=OLD)
         run(pw, "H", H)
         run(pw, "I", I)
-        run(pw, "J", J)
+        run(pw, "J", J, two=False)
         run(pw, "K", K)
+        run(pw, "L", L)
+        run(pw, "M", M)
     fails = [r for r in results if not r[1]]
     for n, ok, info in results:
         print(("PASS " if ok else "FAIL ") + n + ("" if ok else f"  ← {info}"))

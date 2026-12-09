@@ -222,7 +222,15 @@ Test: `tests/coach_test.py` (✨ AI grading; Gemini and the mic faked).
 - **Your turn:** tap 🎙, speak, then tap again. Recording stops by itself after 30 s.
 - **What the AI sends back for each turn:**
   - Numbers are spelled out in what it heard, and a "correction" that only changes digits into words (4 giờ → bốn giờ) is dropped, so the turn counts as correct.
-  - What it heard, word for word, mistakes included. It is written down in the same AI call as the grading and reply: knowing the conversation helps the AI hear an accented learner (a blind transcription first was tried and misheard too much). The AI is told to write only what is in the recording (every particle and ending as said, a phonetic guess for an unclear word rather than a word that fits better, stop where you stopped), keep mistakes, and not borrow words from its own last line. Nothing heard → "Didn't catch that", try again.
+  - What it heard, word for word, mistakes included. How it is heard depends on a trial switch in Settings → AI ("Talk with AI: transcribe first, then grade"):
+    - **Two steps (on, the default):**
+      1. A transcription-only call (`talkHear`) with the recording and only the AI's last line, used to recognize accented words. It doesn't see the rest of the conversation and grades nothing, so there is no corrected sentence in view to "hear" instead of yours.
+      2. What it heard shows in the chat right away, with a spinner under it.
+      3. The grading call gets that transcript as final (`talkHeardRule`) plus the recording, used only for pronunciation. Missing, extra or wrong words count as your mistakes.
+      - Why: in the single call the AI sometimes wrote a wrong answer down as the correct sentence it was also writing as the "fix", so the mistake was never corrected. A fully blind transcription was tried before (commit 6c1ea43) and misheard long, accented or mixed-language answers. Seeing only the AI's last line is the middle ground being tried.
+      - Cost: one more Gemini call per turn, a little slower.
+    - **One call (off):** heard, grading and reply are written in the same AI call, knowing the whole conversation. The AI is told to write only what is in the recording (every particle and ending as said, a phonetic guess for an unclear word rather than a word that fits better, stop where you stopped), keep mistakes, and not borrow words from its own last line.
+    - Nothing heard → "Didn't catch that", try again. In two steps the grading call is then skipped.
   - ✅ "Correct and natural!", or ✏️ a corrected sentence with a one-line reason. A turn counts as a mistake only when there is something to show: a correction that differs from what was said, or at least a reason (then ✏️ "Not quite right" + the reason). The AI marking it wrong with neither counts as correct. The chat, the whole-conversation view and the summary all use this rule (`tkWrong`).
   - A translation.
   - A **pronunciation** score with up to 2 issues. Tap the score to expand it, with "My recording" and "Model" playback.

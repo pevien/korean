@@ -63,6 +63,12 @@ The key powers word generation, example sentences, passages, AI pronunciation fe
 - "Flash: more accurate and stricter on pronunciation, but fewer free requests."
 - **Model not available:** if a model isn't found or is overloaded, the request is retried once with the next model.
 
+**Talk with AI: transcribe first, then grade (trial)** — a checkbox, on by default, saved in settings (so it syncs).
+
+- **On:** each Talk turn is heard in two calls: a transcription-only call first, then the grading call (see [speak.md](speak.md), "Talk with AI").
+- **Off:** the older single call that transcribes and grades together.
+- It is a trial: in the single call the AI sometimes "heard" a grammatically wrong answer as the corrected sentence. If the two steps mishear more, turn it off.
+
 **Test connection** sends a test translation request to check the key. With no key entered, it says so instead ("Chưa điền API key").
 
 **Example sentences:** words you add always get an example sentence when a key is set.

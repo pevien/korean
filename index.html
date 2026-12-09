@@ -1335,6 +1335,7 @@ body.tu-on .toast{z-index:36}
       <label for="setModel">Model</label>
       <select id="setModel"></select>
       <p class="small muted" style="margin:6px 0 0" data-noi18n id="setModelHint"></p>
+      <div id="setTalkHear" data-noi18n style="margin-top:10px"></div>
       <button class="btn2" style="margin-top:10px;width:100%" id="testAI">Test connection</button>
     </div>
     <div class="card">
@@ -4876,8 +4877,9 @@ function sameNums(heard, target){
 }
 // word cards and reading practice: what the learner said, transcribed blind — with the expected word / sentence in view
 // the model "hears" that instead — and the grading call that follows takes this transcript as final ("" = silence or noise).
-// Free speech (Talk, IELTS, the tutor) is transcribed in the answering call instead: blind, the model can't tell what a
-// long, accented or mixed-language answer is about and mishears it, and every mishearing became the learner's "mistake"
+// Free speech (IELTS, the tutor; Talk with its trial switch off) is transcribed in the answering call instead: blind, the model
+// can't tell what a long, accented or mixed-language answer is about and mishears it, and every mishearing became the learner's
+// "mistake". Talk by default uses talkHear: its own transcription call that sees only the AI's last line
 async function aiHear(audio, dur){
   const j = extractJSON(await gemini(`Transcribe this ${(dur / 1000).toFixed(1)} s recording of a ${CO.en} learner speaking, verbatim, ${CO.script}.
 - Write ONLY the words actually spoken, in the order spoken. Never add, complete, guess or "repair" words; never fix grammar, particles or endings.
@@ -5256,8 +5258,16 @@ function renderSettings(){
   $$("#ratePresets button").forEach(b => b.classList.toggle("on", Math.abs(+b.dataset.r - S.settings.rate) < 0.01));
   showSecret($("#setKey"), S.settings.apiKey); keyDelBtn(); fillModelSelect($("#setModel")); $("#setModelHint").innerHTML = MODEL_HINT(); if (hasKey() && (!keyOk() || !MODELS.length)) keyLoad();
   loadVoices();
+  renderTalkHearSet();
   if (typeof renderSyncCard === "function") renderSyncCard();
   renderCourseCard();
+}
+// trial switch: Talk with AI transcribes in its own call first (on) or in the grading call (off)
+function renderTalkHearSet(){
+  const el = $("#setTalkHear"); if (!el) return;
+  el.innerHTML = `<label class="check"><input type="checkbox" id="setTalkHear2" ${talkTwoStep() ? "checked" : ""}> ${L("Trò chuyện với AI: chép lời trước rồi mới chấm (thử nghiệm)", "Talk with AI: transcribe first, then grade (trial)")}</label>
+    <p class="small muted" style="margin:4px 0 0">${L("Giữ đúng câu bạn nói, kể cả lỗi ngữ pháp. Mỗi lượt chậm hơn một chút. Tắt nếu AI nghe nhầm nhiều hơn.", "Keeps exactly what you said, mistakes included. Each turn is a little slower. Turn off if the AI mishears more.")}</p>`;
+  $("#setTalkHear2").onchange = e => { S.settings.talkHear2 = e.target.checked; save(); };
 }
 $("#setNew").onchange = e => { S.settings.newPerDay = e.target.value = Math.max(1, Math.min(100, +e.target.value || 10)); save(); };
 $$("[data-mode]").forEach(i => i.onchange = () => {
@@ -6359,6 +6369,28 @@ Return JSON exactly like: {"ko":"","mean":""}${talkLangTail("ko")}`, null, { tem
     renderTalkChat();
   }
 }
+// Talk listening, trial switch in Settings → AI: two steps (default) or one call that transcribes and grades together
+const talkTwoStep = () => S.settings.talkHear2 !== false;
+// step 1: a transcription-only call. It sees the AI's last line (blind, accented or mixed answers were misheard),
+// but not the whole conversation and no grading, so there's no correct sentence in view to "hear" instead
+async function talkHear(t, audio, dur){
+  const last = [...t.turns].reverse().find(x => x.who === "ai" && !x.pending);
+  const j = extractJSON(await gemini(`Transcribe this ${(dur / 1000).toFixed(1)} s recording of a ${CO.en} learner speaking, verbatim, ${CO.script}.${last ? `
+They are answering this line in a role-play: "${last.ko}"
+Use that line ONLY to recognize words said with an accent. Never borrow words from it they didn't say, and never make their answer fit it.` : ""}
+- Write ONLY the words actually spoken, in the order spoken. Never add, complete, guess or "repair" words; never fix grammar, particles or endings — a missing or wrong one stays missing or wrong.
+- If a word is unclear, mispronounced or cut off, write your best phonetic guess of what was actually said — don't substitute a similar-sounding word that fits better.
+- If the learner stopped mid-sentence, the transcript stops there too.
+- Spell every number out in ${CO.en} words, the way it was pronounced — never use digits.
+- Leave out hesitation sounds (um, uh, 음, 어); leave out any background voices.
+- If the audio is silent or just noise, or not an attempt at ${CO.en}, return "heard":"".
+Return JSON exactly like: {"heard":""}`, audio, { temperature: modelVer(curModel()) >= 3 ? 1 : 0, thinking: "off", timeout: 30000 }));   // Gemini 3 degrades below its default temperature 1
+  return String(j.heard || "").trim();
+}
+// step 2 gets the transcript as final, like heardRule, but it was made with the AI's last line in view
+const talkHeardRule = heard => `The recording was already transcribed word for word as:
+HEARD: "${heard}"
+That transcript is final: grade, translate and reply to exactly those words, and use the audio only to judge how they sounded. Never assume the learner said words that aren't in it, even if it looks unfinished or doesn't fit the conversation: missing, extra or different words are their mistakes. A number in digits and the same number in words are the same thing, not a mistake.`;
 async function talkTurn(blob, dur){
   const t = S.talk; if (!t) return;
   TK.busy = true; TK.hints = null; TK.status = "";   // the 🎙 button shows the spinner (renderTalkChat)
@@ -6367,10 +6399,21 @@ async function talkTurn(blob, dur){
   try {
     const b64 = await blobToWavB64(blob);
     const audio = [{ inline_data: { mime_type: "audio/wav", data: b64 } }];
-    // transcribed in the same call: knowing the conversation, the AI hears an accented learner far better than blind
+    // two steps (Settings, on by default): transcribe first, seeing only the AI's last line, then grade that transcript as final.
+    // Written in the grading call, "heard" drifts toward the "fix" written next to it and the learner's mistakes vanish
+    const two = talkTwoStep();
+    let heard0 = "";
+    if (two){
+      heard0 = await talkHear(t, audio, dur);
+      if (S.talk !== t) return;
+      if (!heard0){ t.turns = t.turns.filter(x => x !== me); TK.busy = false; renderTalkChat(); talkStatus(L("Không nghe rõ — nói to và gần micro hơn rồi thử lại.", "Didn't catch that — speak a bit louder and closer to the mic, then try again.")); return; }
+      me.heard = heard0; renderTalkChat();   // what was heard shows now; the grading and reply follow
+    }
+    // one step: transcribed in the same call: knowing the conversation, the AI hears an accented learner far better than blind
     const prompt = `${talkContext(t)}
-The attached recording is the learner's next turn (${(dur / 1000).toFixed(1)} s). Listen carefully, then:
-- "heard": exactly what the learner said, ${CO.script}. ${heardKeep} If it doesn't fit the conversation, write what they actually said and reply to that. If the audio is silent, just noise, or not an attempt at ${CO.en}, return "heard":"" and leave everything else empty.
+The attached recording is the learner's next turn (${(dur / 1000).toFixed(1)} s). ${two ? `${talkHeardRule(heard0)}
+Then:` : `Listen carefully, then:
+- "heard": exactly what the learner said, ${CO.script}. ${heardKeep} If it doesn't fit the conversation, write what they actually said and reply to that. If the audio is silent, just noise, or not an attempt at ${CO.en}, return "heard":"" and leave everything else empty.`}
 - "ok": true if the sentence is grammatically correct AND natural in this situation (minor accent doesn't make it false).
 - "fix": if not ok, the corrected, natural ${CO.en} sentence that keeps their meaning; otherwise "".
 - "why": if not ok, ONE short explanation in ${uiLangName()} of the main mistake; otherwise "".
@@ -6381,10 +6424,10 @@ The attached recording is the learner's next turn (${(dur / 1000).toFixed(1)} s)
 - "ko": your in-character reply, entirely in ${CO.en} — respond to what the learner MEANT, even if it had mistakes. 1–2 short sentences. Not one ${uiLangName()} word in it: the ${uiLangName()} version goes only in "koMean".
 - "koMean": translation of your reply in ${uiLangName()}.
 ${feedbackLangRule()} This rule is only for "why", "mean", "tip" and "koMean": "fix" and "ko" are ${CO.en} sentences, and "heard" is what was said.
-Return JSON exactly like: {"heard":"","ok":true,"fix":"","why":"","mean":"","score":0,"pron":"","issues":[{"part":"","tip":""}],"ko":"","koMean":""}${langTail("why", "mean", "tip", "koMean")}${talkLangTail("fix", "ko")}`;
+Return JSON exactly like: {${two ? "" : `"heard":"",`}"ok":true,"fix":"","why":"","mean":"","score":0,"pron":"","issues":[{"part":"","tip":""}],"ko":"","koMean":""}${langTail("why", "mean", "tip", "koMean")}${talkLangTail("fix", "ko")}`;
     const j = extractJSON(await gemini(prompt, audio, { system: feedbackLangRule(), thinking: "low" }));
     if (S.talk !== t) return;
-    const heard = String(j.heard || "").trim();
+    const heard = two ? heard0 : String(j.heard || "").trim();
     if (!heard){ t.turns = t.turns.filter(x => x !== me); TK.busy = false; renderTalkChat(); talkStatus(L("Không nghe rõ — nói to và gần micro hơn rồi thử lại.", "Didn't catch that — speak a bit louder and closer to the mic, then try again.")); return; }
     await Promise.all([fixFeedbackLang([[j, "why"], [j, "mean"], [j, "koMean"], ...(Array.isArray(j.issues) ? j.issues : []).map(x => [x, "tip"])]), fixCourseLang([[j, "fix"], [j, "ko"]])]);
     if (S.talk !== t) return;
@@ -6434,6 +6477,7 @@ function talkSay(i){
 
 /* ---- chat screen ---- */
 function talkMsg(x, i){
+  if (x.pending && x.heard) return `<div class="tk-msg me"><div class="tk-b"><div class="ko" lang="${TL}">${esc(x.heard)}</div></div><div class="tk-fb"><span class="spinner"></span></div></div>`;   // two-step: heard, grading
   if (x.pending) return `<div class="tk-msg ${x.who}"><div class="tk-b"><span class="spinner"></span></div></div>`;
   if (x.who === "ai") return `<div class="tk-msg ai" data-i="${i}">
       <div class="tk-b"><div class="ko" lang="${TL}">${esc(x.ko)}</div>${x.mean ? `<div class="mean">${esc(x.mean)}</div>` : ""}</div>
