@@ -29,7 +29,7 @@ Each lesson shows, in the interface language:
 
 ## Content
 
-`grammar-ko.json` holds 192 points: 36 at Sơ cấp 1, 34 at Sơ cấp 2 and 122 at Trung cấp. Every text field comes as `{ vi, en }`:
+`grammar-ko.json` holds 194 points: 36 at Sơ cấp 1, 36 at Sơ cấp 2 and 122 at Trung cấp. Every text field comes as `{ vi, en }`:
 
 ```text
 { id, level, pattern, meaning,
