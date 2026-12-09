@@ -49,7 +49,7 @@ def row(id): return f'#grList .gr-row[data-id="{id}"]'
 
 def A(b):
     """The lessons are complete: all three levels, unique ids, both languages, Korean in every example."""
-    assert [sum(g["level"] == l for g in DATA) for l in ("s1", "s2", "i1")] == [36, 32, 122]
+    assert [sum(g["level"] == l for g in DATA) for l in ("s1", "s2", "i1")] == [36, 34, 122]
     assert len({ g["id"] for g in DATA }) == N
     hangul = re.compile(r"[가-힣]")
     both = lambda o: o and o.get("vi", "").strip() and o.get("en", "").strip()
@@ -207,7 +207,7 @@ def H(b):
     open_list(p)
     assert p.locator("#grLevels .chip").count() == 4
     p.click('#grLevels [data-l="s2"]')
-    assert rows(p) == 32
+    assert rows(p) == 34
     p.click('#grLevels [data-l="i1"]')
     assert rows(p) == 122
     p.click(row("ko-eojida") + " .gr-open"); p.wait_for_selector("#grLearn")
