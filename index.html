@@ -762,8 +762,6 @@ input[type=search]{border-radius:var(--r-pill);padding-left:18px;padding-right:1
 .qt input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}   /* hidden box must not stretch the page (global input width:100%) */
 .qt:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .qt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
-.drop{border:2px dashed var(--line);border-radius:var(--r-md);padding:22px;text-align:center;color:var(--muted);cursor:pointer}
-.drop img{max-width:100%;max-height:220px;border-radius:var(--r-sm);margin-top:10px}
 .bar{height:8px;background:var(--line);border-radius:var(--r-pill);overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;background:var(--accent);width:0}
 .empty{text-align:center;padding:26px 10px}
@@ -858,8 +856,15 @@ input[type=search]{border-radius:var(--r-pill);padding-left:18px;padding-right:1
 @media (min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:var(--radius)}}
 .modal textarea{min-height:90px;font-size:13px}
 #picModal{z-index:50}   /* above the tutor (35) */
-#picSheet .ar-pick{margin-bottom:8px;border-color:var(--line);box-shadow:none}
-#picSheet .ar-pick:last-child{margin-bottom:0}
+.pic-opts .ar-pick{border-color:var(--line);box-shadow:none}
+/* photo options (on the page and in the sheet): side by side, icon over label */
+.pic-opts{display:flex;gap:8px}
+.pic-opts .ar-pick{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:8px;padding:12px 6px;margin:0;text-align:center}
+.pic-opts .ar-pick > .i{flex:0 0 auto;width:36px;height:36px}
+.pic-opts .ar-pick > .i > svg.i{width:20px;height:20px}
+.pic-opts .ar-pick .tx{flex:0 0 auto}
+.pic-opts .ar-pick b{margin-bottom:0;font-size:13.5px;line-height:1.3}
+#shotImg img,#rdShotImg img{max-width:100%;max-height:220px;border-radius:var(--r-sm);margin-top:12px;display:block}
 .steps{margin:0 0 6px;padding-left:20px;font-size:14px}
 .steps li{margin:4px 0}
 .spinner{display:inline-block;width:1.1em;height:1.1em;border:max(2px,.14em) solid currentColor;border-right-color:transparent;border-radius:var(--r-pill);animation:spin .8s linear infinite;vertical-align:-.2em;margin-right:6px;flex:0 0 auto;box-sizing:border-box}   /* the size of an icon in the same text */
@@ -1111,10 +1116,9 @@ body.tu-on .toast{z-index:36}
     </div>
 
     <div class="card hidden" id="add-shot">
-      <h2>From a screenshot</h2>
       <p class="small muted" style="margin-top:0" id="shotDesc">AI reads the words and their meanings from a photo — printed or handwritten.</p>
       <div class="hidden" id="shotTip" data-noi18n></div>
-      <div class="drop" id="drop">Tap to choose or take a photo<br><span class="small">or paste an image (Ctrl/Cmd+V)</span><div id="shotImg"></div></div>
+      <div id="drop"><div id="shotPick" class="pic-opts" data-noi18n></div><div id="shotImg"></div></div>
       <div id="ocrStatus" class="small muted hidden" style="margin-top:10px"></div>
     </div>
 
@@ -1181,7 +1185,7 @@ body.tu-on .toast{z-index:36}
         <div id="rs-shot" class="hidden">
           <p class="small muted" style="margin-top:0" id="rdShotDesc">AI reads the Korean text from a photo — printed or handwritten.</p>
           <div class="hidden" id="rdShotTip" data-noi18n></div>
-          <div class="drop" id="rdDrop">Tap to choose or take a photo<br><span class="small">or paste an image (Ctrl/Cmd+V)</span><div id="rdShotImg"></div></div>
+          <div id="rdDrop"><div id="rdShotPick" class="pic-opts" data-noi18n></div><div id="rdShotImg"></div></div>
           <div id="rdOcrStatus" class="small muted hidden" style="margin-top:10px"></div>
           <div id="rdShotRes" class="hidden rd-lite" data-noi18n>
             <input class="tt" lang="ko"><input class="tm">
@@ -1624,7 +1628,7 @@ const VI = {
 "Add word":"Thêm từ","Paste a word list":"Dán danh sách từ",
 "One word per line. Separate Korean and meaning with":"Mỗi dòng một từ. Ngăn tiếng Hàn và nghĩa bằng",
 "or a tab. Lines without a meaning get auto-translated.":"hoặc Tab. Dòng thiếu nghĩa sẽ được tự dịch.",
-"Preview":"Xem trước","From a screenshot":"Từ ảnh chụp màn hình",
+"Preview":"Xem trước",
 "AI reads the words and their meanings from a photo — printed or handwritten.":"AI đọc từ và nghĩa trong ảnh — chữ in hay chữ viết tay đều được.","Works best with a clear vocabulary list. Text is read on your device (free). The first run downloads the Korean reading model (~10 MB).":"Hợp nhất với ảnh danh sách từ rõ nét. Chữ được đọc ngay trên máy, miễn phí. Lần đầu sẽ tải bộ đọc tiếng Hàn (~10 MB).",
 "Tap to choose or take a photo":"Chạm để chọn hoặc chụp ảnh","or paste an image (Ctrl/Cmd+V)":"hoặc dán ảnh (Ctrl/Cmd+V)",
 "Review before adding":"Kiểm tra trước khi thêm",
@@ -3990,27 +3994,33 @@ $("#prevAdd").onclick = async () => {
 /* ---------------- photo picker: take a photo / choose one / paste a copied one ---------------- */
 // Android's photo picker (opened by a plain image input) offers neither the camera nor the clipboard, and a phone has no Ctrl+V.
 let picCb = null;
-function pickImage(cb){
-  picCb = cb;
+// the three option rows (take / choose / paste) into host; done() runs before the chosen action (e.g. closing the sheet)
+function picOptions(host, cb, done = () => {}){
   const cam = matchMedia("(pointer:coarse)").matches;   // a laptop has no camera app to open: capture would just show the file dialog again
   const paste = !!navigator.clipboard?.read;
-  const row = (id, icon, name, d) => `<button class="ar-pick" id="${id}"><span class="i"><svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg></span><span class="tx"><b>${name}</b><span class="d">${d}</span></span></button>`;
-  $("#picSheet").innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0">${L("Thêm ảnh", "Add a photo")}</h2><button class="icon-btn" style="flex:0 0 auto" id="picX" title="${L("Đóng", "Close")}" aria-label="${L("Đóng", "Close")}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>`
-    + (cam ? row("picCamB", "camera", L("Chụp ảnh", "Take a photo"), L("Mở camera", "Open the camera")) : "")
-    + row("picLibB", "upload-simple", L("Chọn ảnh có sẵn", "Choose a photo"), L("Từ thư viện ảnh hoặc tệp", "From your gallery or files"))
-    + (paste ? row("picPasteB", "clipboard-text", L("Dán ảnh đã chép", "Paste a copied image"), L("Ảnh bạn vừa chép hoặc chụp màn hình", "An image you just copied")) : "");
-  $("#picX").onclick = closePic;
-  if (cam) $("#picCamB").onclick = () => { closePic(true); $("#picCam").click(); };
-  $("#picLibB").onclick = () => { closePic(true); $("#picLib").click(); };
-  if (paste) $("#picPasteB").onclick = async () => {
+  const row = (k, icon, name) => `<button class="ar-pick" data-pic="${k}"><span class="i"><svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg></span><span class="tx"><b>${name}</b></span></button>`;
+  // the camera is used most: last, under the right thumb
+  host.innerHTML = row("lib", "upload-simple", L("Chọn ảnh", "Choose"))
+    + (paste ? row("paste", "clipboard-text", L("Dán ảnh", "Paste")) : "")
+    + (cam ? row("cam", "camera", L("Chụp ảnh", "Camera")) : "");
+  const on = (k, f) => { const b = host.querySelector(`[data-pic=${k}]`); if (b) b.onclick = f; };
+  on("cam", () => { done(); picCb = cb; $("#picCam").click(); });
+  on("lib", () => { done(); picCb = cb; $("#picLib").click(); });
+  on("paste", async () => {
     try {
       for (const it of await navigator.clipboard.read()){
         const type = it.types.find(t => t.startsWith("image/"));
-        if (type){ const blob = await it.getType(type); closePic(true); return picDone(new File([blob], "pasted." + (type.split("/")[1] || "png"), { type })); }
+        if (type){ const blob = await it.getType(type); done(); picCb = cb; return picDone(new File([blob], "pasted." + (type.split("/")[1] || "png"), { type })); }
       }
       toast(L("Chưa có ảnh nào được chép", "No copied image"));
     } catch(e){ toast(L("Không đọc được ảnh đã chép", "Couldn't read the copied image")); }
-  };
+  });
+}
+function pickImage(cb){
+  picCb = cb;
+  $("#picSheet").innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0">${L("Thêm ảnh", "Add a photo")}</h2><button class="icon-btn" style="flex:0 0 auto" id="picX" title="${L("Đóng", "Close")}" aria-label="${L("Đóng", "Close")}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div><div id="picOpts" class="pic-opts"></div>`;
+  $("#picX").onclick = closePic;
+  picOptions($("#picOpts"), cb, () => closePic(true));
   $("#picModal").classList.remove("hidden");
 }
 function closePic(keep){ $("#picModal").classList.add("hidden"); if (!keep) picCb = null; }
@@ -4020,7 +4030,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#picMo
 for (const id of ["#picCam", "#picLib"]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; picDone(f); };
 
 /* ---------------- photos (Gemini) ---------------- */
-$("#drop").onclick = () => pickImage(runOCR);
+picOptions($("#shotPick"), runOCR);
 document.addEventListener("paste", e => {
   if ($("#v-add").classList.contains("hidden")) return;
   if (e.target.closest && e.target.closest("input, textarea") && e.clipboardData?.types.includes("text/plain")) return;
@@ -4178,7 +4188,7 @@ Return JSON exactly like: {"title":"<short ${CO.en} title>","titleMean":"<${lang
   } catch(e){ if (e.message !== "cancelled") toast("⚠️ " + e.message); }
   busy(b, false);
 };
-$("#rdDrop").onclick = () => pickImage(rdOCR);
+picOptions($("#rdShotPick"), rdOCR);
 document.addEventListener("paste", e => {
   if ($("#rdNewCard").offsetParent === null || $("#rs-ai").offsetParent !== null) return;   // "Add my own" or "Screenshot"
   if (e.target.closest && e.target.closest("input, textarea") && e.clipboardData?.types.includes("text/plain")) return;
