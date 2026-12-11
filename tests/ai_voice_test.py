@@ -68,9 +68,10 @@ window.fetch = async (url, opts) => {
       window.__tts.push({ url, text, voice: body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName });
       await new Promise(r => setTimeout(r, 200));
       if (MODE === "quota") return new Response(JSON.stringify({ error: { code: 429, message: "Quota exceeded for metric: generate_requests_per_model_per_day", details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } }), { status: 429 });
-      const lines = text.split("\n\n").slice(1).join("\n\n").split("\n");
+      const notes = text.split("### TRANSCRIPT\n")[0], lines = text.split("### TRANSCRIPT\n")[1].split("\n");
       // "mismatch": the model ran two lines together — 2 pieces for 3 sentences
-      const said = MODE === "mismatch" ? [lines[0] + lines[1], ...lines.slice(2)] : lines;
+      // "leak": the model read the director's notes aloud before the text (a long English piece in front)
+      const said = MODE === "mismatch" ? [lines[0] + lines[1], ...lines.slice(2)] : MODE === "leak" ? [notes.slice(0, 160), ...lines] : lines;
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data: fakePcm(said) } }] } }] }));
     }
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }));
@@ -193,6 +194,16 @@ def D(page):
     play_all(page)
     check("D: not requested again", len(tts(page)) == 1, len(tts(page)))
 
+def G(page):
+    """The model read its instructions aloud first: that piece is dropped, each sentence still gets its own clip."""
+    open_reader(page); play_all(page)
+    check("G: device voice not used", said(page) == [], said(page))
+    check("G: 3 clips cached", len(clips(page)) == 3, clips(page))
+    durs = page.evaluate("""new Promise(res => { const r = indexedDB.open("growpv-voice", 1);
+      r.onsuccess = () => { const q = r.result.transaction("clips").objectStore("clips").getAll(); q.onsuccess = () => res(q.result.map(b => (b.size - 44) / 48)); }; })""")
+    want = sorted(60 * len(x.replace(" ", "")) + 300 for x in ["안녕하세요, 만나서 반가워요.", "어디에서 왔어요?", "저는 베트남에서 왔어요."])
+    check("G: clips hold their own sentence, not the instructions", len(durs) == 3 and all(abs(d - w) < 450 for d, w in zip(sorted(durs), want)), (sorted(durs), want))
+
 def E(page):
     """AI voice switched off in ⚙: device voice, no request; the switch shows it."""
     open_reader(page)
@@ -224,6 +235,7 @@ with sync_playwright() as pw:
     run(pw, "C", C, key=False)
     run(pw, "D", D, mode="mismatch")
     run(pw, "E", E, ai_voice=False)
+    run(pw, "G", G, mode="leak")
     if not ONLY or "F" in ONLY:
         DRIVE.clear(); ONLY.discard("F")
         run(pw, "F1", F1, sync=True)

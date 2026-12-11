@@ -2462,7 +2462,8 @@ const AIV_BLOCK = "hangulCards.aiVoiceBlock";      // { until } — out of free 
 const AIV_FAIL = "hangulCards.aiVoiceFail";        // passages whose audio couldn't be cut into sentences: don't spend quota on them again
 const AIV_CHUNK = 1200;                            // characters per request: a long passage is read in a few parts
 const aiVoiceOn = () => hasKey() && S.settings.aiVoice !== false && !AIV.off;
-const aivKey = t => `${CUR}|${AIV_VOICE}|${t}`;
+// v2: clips made before the lead-in check could be shifted by one sentence (the model read the instructions aloud): make them again
+const aivKey = t => `${CUR}|${AIV_VOICE}|v2|${t}`;
 const aivHash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
 const aivHash2 = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; return h.toString(36); };
 /* ---- the clips on Drive: appDataFolder/voice-<hash>.wav, one per sentence (course + voice + text) ---- */
@@ -2623,15 +2624,28 @@ function aivSplit(pcm, rate, texts){
   if (b - a < n * 5) return null;
   const gaps = [];   // silent runs inside the speech: [start, end) in frames
   for (let f = a; f <= b; f++) if (quiet(f)){ const s = f; while (f <= b && quiet(f)) f++; if (f - s >= 8) gaps.push([s, f]); }
-  if (gaps.length < n - 1) return null;
-  const cuts = gaps.slice().sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, n - 1).sort((x, y) => x[0] - y[0]);
-  const segs = []; let st = a;
-  for (const g of cuts){ segs.push([st, g[0]]); st = g[1]; }
-  segs.push([st, b + 1]);
-  // each piece's length should follow its sentence's length (a pause inside a long sentence or a skipped line breaks this)
+  // n pieces at the k−1 longest pauses
+  const pieces = k => {
+    if (gaps.length < k - 1) return null;
+    const cuts = gaps.slice().sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, k - 1).sort((x, y) => x[0] - y[0]);
+    const segs = []; let st = a;
+    for (const g of cuts){ segs.push([st, g[0]]); st = g[1]; }
+    segs.push([st, b + 1]);
+    return segs;
+  };
+  // each piece's length should follow its sentence's length (a pause inside a long sentence or a skipped line breaks this):
+  // how far the worst piece is off, as |log(actual / expected)|
   const w = texts.map(t => Math.max(2, t.replace(/[\s.,?!:;'"…-]/g, "").length)), W = w.reduce((x, y) => x + y, 0);
-  const tot = segs.reduce((x, s) => x + s[1] - s[0], 0);
-  if (n > 1 && segs.some((s, i) => { const r = (s[1] - s[0]) / (tot * w[i] / W); return r < 0.3 || r > 3; })) return null;
+  const off = segs => { const tot = segs.reduce((x, s) => x + s[1] - s[0], 0); return Math.max(...segs.map((s, i) => Math.abs(Math.log((s[1] - s[0]) / (tot * w[i] / W))))); };
+  let segs = pieces(n), err = segs && n > 1 ? off(segs) : 0;
+  // the model sometimes reads the instructions aloud before the text: one extra piece in front. Without this check every
+  // sentence got the clip of the one before (sentence 1 played the English instructions). Drop it when that clearly fits better.
+  const lead = pieces(n + 1);
+  if (lead && n > 1){
+    const head = lead.shift(), e2 = off(lead);
+    if (head[1] - head[0] >= 75 && (!segs || e2 < err * 0.6) && e2 < Math.log(3)){ segs = lead; err = e2; }
+  }
+  if (!segs || err > Math.log(3.3)) return null;
   return segs.map(([s, e]) => aivTrim(pcm.subarray(Math.max(0, (s - 6) * fr), Math.min(pcm.length, (e + 8) * fr)), rate));
 }
 function aivWav(pcm, rate){
@@ -2641,8 +2655,11 @@ function aivWav(pcm, rate){
   new Int16Array(buf, 44).set(pcm);
   return new Blob([buf], { type: "audio/wav" });
 }
-const aivPrompt = lines => `Read this ${CO.en} text aloud like a warm, friendly native speaker talking to a learner: natural, lively intonation — questions rise at the end, statements fall — at a calm, clear pace. Pause for about one second after each line. Read every line exactly as written and nothing else.
+// notes + transcript, the layout Google recommends for its TTS models: keeps the model from reading the notes aloud
+const aivPrompt = lines => `### DIRECTOR'S NOTES (do not read aloud)
+A warm, friendly native ${CO.en} speaker reading to a learner: natural, lively intonation — questions rise at the end, statements fall — at a calm, clear pace, with about one second of silence after each line. Speak only the transcript below, every line exactly as written, and nothing else.
 
+### TRANSCRIPT
 ${lines.join("\n")}`;
 // make the clips for these sentences: one request per ~AIV_CHUNK characters. Throws on quota / key / network errors
 async function aivMake(texts){
