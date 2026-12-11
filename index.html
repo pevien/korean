@@ -2657,7 +2657,7 @@ function aivWav(pcm, rate){
 }
 // notes + transcript, the layout Google recommends for its TTS models: keeps the model from reading the notes aloud
 const aivPrompt = lines => `### DIRECTOR'S NOTES (do not read aloud)
-A warm, friendly native ${CO.en} speaker reading to a learner: natural, lively intonation — questions rise at the end, statements fall — at a calm, clear pace, with about one second of silence after each line. Speak only the transcript below, every line exactly as written, and nothing else.
+A warm, friendly native ${CO.en} speaker reading to a learner: natural, lively intonation — questions rise at the end, statements fall — at a calm, clear pace, with about one second of silence after each line. Speak only the transcript below, every line exactly as written, and nothing else. Studio-clean audio: after the last word, stop and leave pure silence — no breath, click, crackle, static, hiss or any other sound.
 
 ### TRANSCRIPT
 ${lines.join("\n")}`;
