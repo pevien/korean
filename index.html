@@ -793,7 +793,7 @@ input[type=search]{border-radius:var(--r-pill);padding-left:18px;padding-right:1
 #themeSeg .i{width:18px;height:18px;vertical-align:0}   /* same 30px height as the VIE | ENG buttons above */   /* icon-only: Light ☀ · Dark ☾ · Auto ◐ */
 #v-set .seg button.on{background:var(--text);color:var(--bg);box-shadow:none}   /* settings switches: the chosen side must read at a glance (card-on-card was too faint in dark) */
 .set-inline > label{flex:1;margin:0;font-size:14px;color:var(--text)}
-.set-inline > label.ui-lab{font-size:16px;font-weight:600}   /* the app-language row is a card of its own: titled like the other cards (h2) */
+.set-inline > label.ui-lab{font-size:14px;font-weight:600}   /* Language and Theme: same size as the other setting names ("You're learning") */
 .set-inline > input{flex:0 0 84px;text-align:center}
 .set-inline > select{flex:0 0 auto;width:auto}   /* the course: as wide as its name, on the right like the number box */
 .set-lab{font-size:14px;font-weight:600;color:var(--text);margin:20px 0 8px}   /* a settings row title, same look as the .set-inline labels */
@@ -1138,8 +1138,8 @@ button.stat.tone:hover{box-shadow:0 10px 18px -10px var(--t-lip),0 6px 12px -6px
 nav{border-top:1.5px solid var(--ink-soft)}   /* a soft line, like the outline-free buttons and tiles */
 nav button{margin:5px 3px;padding:5px 2px 7px;border-radius:16px}   /* the active pill wraps icon + label; same total height as before */
 nav button.on[data-v]{background:#cfe6f8;color:#0f2a44;font-weight:800;box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 6px 12px -8px rgba(47,106,163,.6)}
-/* word list: the whole screen gets a frosted layer (no card), so the boat / lighthouse and waves blur behind the words instead of running through them */
-#v-words::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--bg) 35%,transparent);-webkit-backdrop-filter:blur(6px) saturate(1.2);backdrop-filter:blur(6px) saturate(1.2)}   /* soft enough that the boat / lighthouse stay recognisable */
+/* list screens (words, readings, past talks, past IELTS tests, ARMY saved conversations, BTS Songs): the whole screen gets a frosted layer (no card), so the boat / lighthouse and waves blur behind the rows instead of running through them */
+#v-words::before,#readHome:not(.hidden):has(> #rdListHead:not(.hidden))::before,#talk:has(#tkHist)::before,#ielts:has(#ieHist)::before,#v-army:has(#asTabs,#sgList)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--bg) 35%,transparent);-webkit-backdrop-filter:blur(6px) saturate(1.2);backdrop-filter:blur(6px) saturate(1.2)}   /* soft enough that the boat / lighthouse stay recognisable */
 /* End (study session): an outline pill in the danger red; a dark fill sank into the night background */
 #endBtn{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--bad) 55%,transparent);font-weight:700}
 #endBtn:hover,#endBtn:active{background:var(--bad-soft)}
@@ -1578,7 +1578,7 @@ document.documentElement.lang = UI;
 const L = (v, e) => UI === "vi" ? v : e;
 // the app's version: the same name as the service worker's cache (sw.js CACHE), bumped together with it on every release —
 // shown at the bottom of Settings so you can tell whether a phone runs the new code (tests/consistency_test.py keeps the two equal)
-const APP_V = "hangul-v100";
+const APP_V = "hangul-v101";
 const uiLangName = () => ({ vi: "Vietnamese", en: "English" }[UI] || "English");   // unknown/unset → English
 /* ---------------- courses: the language being learned ---------------- */
 // One app, several courses (like Duolingo). Every card / passage / talk carries .lang — missing means "ko", the original
