@@ -62,7 +62,7 @@ Tapping one of the first three tiles opens My words filtered to that group. Tapp
 
 ### New words
 
-A new word first appears as a **NEW WORD** card. It shows the word with 🔊 beside it (same row as on quiz cards), the meaning and an example. A long word shrinks to fit the card instead of breaking mid-word. Tap **Got it →** to continue. The word comes back as a quiz 2–3 items later. Letters from the alphabet table are introduced before ordinary words, oldest first.
+A new word first appears as a **NEW WORD** card. It shows the word with 🔊 beside it (same row as on quiz cards), the meaning and both example sentences, each with its 🔊 and translation. A long word shrinks to fit the card instead of breaking mid-word. Tap **Got it →** to continue. The word comes back as a quiz 2–3 items later. Letters from the alphabet table are introduced before ordinary words, oldest first.
 
 ### Question types
 
@@ -106,13 +106,13 @@ In non-Korean courses, "Korean" in these labels is replaced by the course name.
 
 ### Fill in the blank
 
-The two fill-in-the-blank types (`cz2pick`, `cz2type`) test a word inside its example sentence.
+The two fill-in-the-blank types (`cz2pick`, `cz2type`) test a word inside one of its two example sentences.
 
-- **Questions written by AI, once per word** (`czPrep` → `czWrite`, 8 words per call), kept on the card as `cz` and synced with it:
+- **Questions written by AI, once per sentence** (`czPrep` → `czWrite`, 10 sentences per call), kept on the card as `cz` (for `ex`) and `cz2` (for `ex2`) and synced with it. Each question picks one of the word's ready sentences at random (`item.czk`), and the translation shown is that sentence's own. Each question holds:
   - `a`: the answer, which is the word exactly as it stands in the sentence, ending and particle included (먹었어요, 비빔밥을). The finished sentence is therefore always grammatical.
   - `d`: 3 wrong options. The prompt leaves their kind to the AI (the word in a wrong form, other words, or a mix) and only requires each to be clearly wrong, never another correct way to fill the blank. It is loose on purpose; tighten it once real questions show what goes wrong.
   - `whyA` / `whyD`: why the answer fits (meaning, the form it takes and why) and why each wrong option doesn't. Always written in the app language (Vietnamese or English), never in the course language.
-  - A word with no example gets one written in the same call. An answer that is not in its sentence, or fewer than 3 options, is dropped and not asked again until reload.
+  - A missing sentence (no example, or no second example yet) is written in the same call, in a different situation from the other one. An answer that is not in its sentence, fewer than 3 options, or a second sentence identical to the first is dropped and not asked again until reload.
 - **When they are written:** 4 s after the app opens and at the start of each round: this round's words first, then words due within 2 days and the next 10 new words (`czSoon`). A round that starts before a word's question is ready gives that word another type.
 - **Stale questions:** a changed word, example or app language makes the question stale (`czOk`); it is written again.
 - **Without a key** these types are skipped, and Settings says they need one (`#czNote`). Letters from the alphabet table never get them, and typing also needs the word's meaning.
@@ -147,7 +147,7 @@ Test: `tests/say_test.py` (✨ AI grading, 429 and a Gemini that never answers; 
 
 ### Feedback and grading
 
-- **After each answer:** ✅ or ❌, the correct word and its meaning, what you typed or what was heard (wrong characters in red), and the example sentence. The word is read aloud.
+- **After each answer:** ✅ or ❌, the correct word and its meaning, what you typed or what was heard (wrong characters in red), and both example sentences. The word is read aloud.
 - **I was right:** shown after a typed or spoken answer marked wrong. It counts the answer as correct and grades it Hard.
 - **Correct answers** offer three grades. Each grade button shows its next interval.
 
@@ -204,7 +204,7 @@ Open it from "+ Add words". It has four tabs. Before anything is added, a **prev
 - **Fill meanings** translates any rows that are missing a meaning.
 - **Add (N)** saves the ticked rows. Duplicates are skipped and counted in the confirmation message.
 
-**Example sentences:** if a key is set, new words without an example get one at your current level. Words are processed in batches of 30.
+**Example sentences:** every word has two (`ex` / `exMean`, `ex2` / `exMean2`; a letter from the alphabet table only its own). If a key is set, new words get what they lack at your current level: two sentences, or a second one when the word came with one, in a different situation and preferably another form (`genExamples`, `needEx`). Words are processed in batches of 30.
 
 **Free translation** (`translate`) uses the Google Translate web endpoint first, then MyMemory. Results are rejected when they come back untranslated or in the wrong script.
 
@@ -236,8 +236,8 @@ Open it from "+ Add words". It has four tabs. Before anything is added, a **prev
   - Due today, New, Learning, Mastered.
   - Tapping the active filter again shows all words.
   - "Due today" lists exactly what the next session will ask.
-- **Each row** shows 🔊, the word, a badge (New / `interval/21 d` / `interval d`), the meaning and the example. Newest words come first.
-- **Missing examples bar:** "N words without an example sentence — ✨ Add now".
+- **Each row** shows 🔊, the word, a badge (New / `interval/21 d` / `interval d`), the meaning and both examples. Newest words come first.
+- **Missing examples bar:** "N words without 2 example sentences — ✨ Add now" (words with one get the second).
 - **Bottom buttons:** Study, or Extra practice when nothing is due, and **Select**.
 
 **Select** ticks specific words for one round:
@@ -251,7 +251,7 @@ Open it from "+ Add words". It has four tabs. Before anything is added, a **prev
 
 **The ⋯ menu on each row:**
 
-- **Edit:** change the word, meaning, example and example translation.
+- **Edit:** change the word, meaning, and both examples with their translations.
   - **Reset** clears that word's progress.
   - Enter saves.
 - **Delete:** tap twice. The first tap changes the button to "Tap again to delete" and disarms after 3 s. A deleted word is also removed from a session that is running.

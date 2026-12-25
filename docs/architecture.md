@@ -10,7 +10,7 @@
 | `manifest.webmanifest` | PWA manifest: name "Grow with PV", standalone display, theme `#4f46e5`, background `#12131a` |
 | `icon-*.png`, `apple-touch-icon.png` | App icons; the 512 px icon also has a maskable version |
 
-**Deployment:** the app is plain static files on GitHub Pages at <https://pevien.github.io/korean/>, so pushing to `main` publishes it. When a change touches the app shell, bump `CACHE` in `sw.js` (currently `hangul-v89`). Old caches are then removed on activate.
+**Deployment:** the app is plain static files on GitHub Pages at <https://pevien.github.io/korean/>, so pushing to `main` publishes it. When a change touches the app shell, bump `CACHE` in `sw.js` (currently `hangul-v90`). Old caches are then removed on activate.
 
 ## Views and navigation
 
@@ -51,9 +51,9 @@ All data is in one object, `S`. `load()` deep-merges it with `defaults()`, and `
 
 ```text
 S
-├─ cards[]     { id, lang, ko, meaning, ex, exMean,
+├─ cards[]     { id, lang, ko, meaning, ex, exMean, ex2, exMean2,   // two example sentences
 │                ease, interval, reps, lapses, due, last, created, mod,
-│                cz? { ko, ex, a, d[3], whyA, whyD[3], ui } }   // fill-in-the-blank question (see study.md)
+│                cz?, cz2? { ko, ex, a, d[3], whyA, whyD[3], ui } }   // fill-in-the-blank question for ex / ex2 (see study.md)
 ├─ passages[]  { id, lang, created, title, titleMean, level, prompt,
 │                sentences[{ko, meaning, best}], vocab[{ko, meaning}] }
 ├─ talk        the conversation in progress
@@ -119,7 +119,7 @@ S
 
 | Cache | Contents |
 |---|---|
-| `hangul-v89` | The app shell |
+| `hangul-v90` | The app shell |
 | `hangul-notify` | The snapshot of what is due (`./__notify-state`) that the service worker reads for reminders |
 
 ## Interface language (i18n)
