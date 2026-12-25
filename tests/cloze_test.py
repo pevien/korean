@@ -133,6 +133,10 @@ def which(page):
     return None, None, None
 def word_of(page): return which(page)[0]
 
+def gen_ok(page):
+    g = [p for p in page.evaluate("window.__prompts") if "fill-in-the-blank vocabulary" in p]
+    return g and "close in meaning are welcome" in g[0] and "Check every option" in g[0]
+
 def A(page):
     """Choose: AI writes the questions once, the sentence shows without translation, a wrong pick explains itself in Vietnamese."""
     restart(page)
@@ -142,8 +146,9 @@ def A(page):
     check("A: both examples written when the word had none", cs["학교"]["ex"] == "저는 매일 학교에 가요." and cs["학교"]["ex2"] == "학교 앞에 서점이 있어요." and cs["학교"]["exMean2"])
     check("A: second example written next to the first one", cs["먹다"]["ex"] == WORDS[0][2] and cs["먹다"]["ex2"] == "내일 같이 점심을 먹을까요?" and cs["먹다"]["exMean2"])
     check("A: kept with the app language", cs["먹다"]["cz"]["ui"] == "vi" and cs["먹다"]["cz"]["d"] == FAKE["먹다"][0]["d"])
+    check("A: prompt keeps close words but checks each option in the sentence", gen_ok(page))
     gen = [p for p in page.evaluate("window.__prompts") if "fill-in-the-blank vocabulary" in p]
-    check("A: prompt asks for Vietnamese explanations and clearly wrong options", gen and "ONLY in Vietnamese" in gen[0] and "never another correct way" in gen[0])
+    check("A: prompt asks for Vietnamese explanations and only one right option", gen and "ONLY in Vietnamese" in gen[0] and "Only \"a\" may be right" in gen[0])
     seen = set()
     for _ in range(4):
         w = word_of(page)
@@ -161,6 +166,9 @@ def A(page):
         opts = [b.inner_text().split("\n")[-1].strip() for b in page.query_selector_all("#qBox .choice")]
         check(f"A {w}: 4 options, the right form among them", sorted(opts) == sorted([z["a"]] + z["d"]), str(opts))
         if w == "먹다": page.screenshot(path=f"{SP}/pick-question.png")
+        if w == "사과":   # the hint shows that sentence's translation, once; answering then adds no second one
+            page.click("#czHint")
+            check("A 사과: hint shows the translation", mean in page.inner_text("#qBox .cz-mean") and not page.is_visible("#czHint"))
         wrong = next(b for b in page.query_selector_all("#qBox .choice") if b.inner_text().split("\n")[-1].strip() == z["d"][1])
         wrong.click(); page.wait_for_selector("#fb .dock")
         fb = page.inner_text("#fb")
@@ -168,6 +176,7 @@ def A(page):
         check(f"A {w}: wrong pick red, answer green in the explanation", page.inner_text("#fb .cz-why b.wrong") == z["d"][1] and page.inner_text("#fb .cz-why b.right") == z["a"])
         check(f"A {w}: blank filled with the answer", page.inner_text("#qBox .cz-s b.cz-gap") == z["a"])
         check(f"A {w}: translation of that sentence shown after answering", mean in page.inner_text("#qBox .cz-mean"))
+        check(f"A {w}: one translation line, no hint button left", len(page.query_selector_all("#qBox .cz-mean")) == 1 and not page.is_visible("#czHint"))
         check(f"A {w}: no answer line (the explanation starts with the answer)", "Từ đúng" not in fb and fb.index(z["whyA"]) > 0)
         if w == "먹다": page.screenshot(path=f"{SP}/pick-answer.png", full_page=True)
         page.click("#contBtn"); page.wait_for_timeout(150)
@@ -218,6 +227,14 @@ def C(page):
     again = [p for p in page.evaluate("window.__prompts") if "fill-in-the-blank vocabulary" in p and "사과가 맛있어요" in p]
     check("C: edited example → question written again", len(again) == 1)
 
+def G(page):
+    """A question written by the older prompt (no version) is written again."""
+    page.wait_for_function("JSON.parse(localStorage.getItem('hangulCards.v1')).cards.filter(c => c.cz).length >= 3", timeout=5000)
+    page.evaluate("""(() => { const st = JSON.parse(localStorage.getItem('hangulCards.v1')); st.cards.forEach(c => { if (c.cz) c.cz.v = 1; }); localStorage.setItem('hangulCards.v1', JSON.stringify(st)); })()""")
+    page.reload(); page.wait_for_timeout(1500)
+    st = state(page)
+    check("G: old questions written again", all(c["cz"].get("v") == 2 for c in st["cards"] if c.get("cz")), str([c["cz"].get("v") for c in st["cards"] if c.get("cz")]))
+
 def D(page):
     """No key: the types are skipped and Settings says they need one."""
     page.wait_for_timeout(4500)
@@ -265,6 +282,7 @@ with sync_playwright() as pw:
     run(pw, "C", C, ["cz2pick"], ui="en")
     run(pw, "D", D, ["cz2pick", "ko2m"], key="")
     run(pw, "E", E, ["cz2pick"], rnd=0.99)
+    run(pw, "G", G, ["cz2pick"])
     run(pw, "F", F, ["ko2m"], key="", deck=two_ex(), new=1)
 
 bad = [r for r in results if not r[1]]

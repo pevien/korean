@@ -686,6 +686,7 @@ b.cz-gap{color:var(--ok);background:var(--ok-soft)}
 .cz-s .cz-say{display:inline-flex;width:34px;height:34px;font-size:15px;vertical-align:middle;margin:-4px 0 0 4px}
 .cz-cue{text-align:center;margin:6px 0 0} .cz-cue b{color:var(--text)}
 .cz-wait{text-align:center;margin-top:14px}
+.cz-hint-row{margin-top:10px;justify-content:center} .cz-hint-row .btn-ghost{flex:0 1 auto;padding-left:24px;padding-right:24px}
 .cz-typed{font-size:18px;padding:12px;text-align:left;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg)} .cz-typed .wrong{color:var(--bad)}
 .qfb .fb-ans .fb-base,.qfb .fb-ans .fb-base span{color:var(--muted);font-weight:400}
 .qfb .cz-why{margin-top:6px;font-size:16px;line-height:1.45}   /* the main thing to read here: same size as the translation above (.cz-mean) and the verdict */
@@ -2979,10 +2980,12 @@ Return JSON exactly like: {"items":[{"ko":"<the word exactly as given>","ex":"<$
 const CLOZE_MODES = ["cz2pick", "cz2type"];
 const CZGEN = new Set(), CZBAD = new Set();   // being written now / AI gave nothing usable this visit (not asked again until reload)
 const uiName = () => UI === "vi" ? "Vietnamese" : "English";
+// prompt version: questions written by an older prompt are written again (2: each wrong option checked against the sentence — 휴가 for 휴일 fitted too)
+const CZ_V = 2;
 const CZK = [["ex", "exMean", "cz"], ["ex2", "exMean2", "cz2"]];   // sentence k: its field, its translation, its question
 function czOk(c, k = 0){
   const [exF, , czF] = CZK[k], z = c[czF];
-  return !!(z && z.ui === UI && z.ko === c.ko && z.ex && z.ex === c[exF] && z.a && z.ex.includes(z.a) && arrOf(z.d).length === 3);
+  return !!(z && z.v === CZ_V && z.ui === UI && z.ko === c.ko && z.ex && z.ex === c[exF] && z.a && z.ex.includes(z.a) && arrOf(z.d).length === 3);
 }
 const czReady = c => [0, 1].filter(k => czOk(c, k));
 const czMean = (c, z) => (exList(c).find(x => x[0] === z.ex) || [])[1] || "";
@@ -3023,7 +3026,8 @@ Korean example: target 먹다 in "어제 친구랑 비빔밥을 먹었어요." �
 For each item below (target word, its meaning, maybe an example sentence):
 - "ex": if an example is given, copy it EXACTLY, unchanged. If not, write one short, natural ${lang} sentence that uses the target word in the given sense — a different situation from "other" when that is given (and, for a verb or adjective, preferably another form) — and give its ${langName()} translation as "exMean".
 - "a": the target word exactly as it is written in "ex" — the whole word between spaces/punctuation, with its conjugated ending and any attached particle. It must be an exact substring of "ex".
-- "d": exactly 3 WRONG options — your choice: the target word in a wrong form, other words, or a mix (words from the learner's list below are welcome). Each must be clearly wrong in this blank, never another correct way to fill it: only "a" is right. All different.
+- "d": exactly 3 WRONG options — your choice: the target word in a wrong form, other words, or a mix (words from the learner's list below are welcome). Words close in meaning are welcome too — telling them apart is good practice — as long as they are wrong in THIS sentence. Only "a" may be right. All different.
+  Check every option before you keep it: put it in the blank and read the whole sentence. If a native speaker would accept the result as a natural, correct sentence (even with a slightly different meaning), it is not wrong enough: pick another option.
 - "whyA": in ${ui}: what the target word means, which form it takes in this sentence (base form + ending/particle and what that ending does, e.g. why past tense here), and why it fits. 1–2 short sentences.
 - "whyD": in ${ui}, one per wrong option, in the same order as "d": why it's wrong here. One short sentence each.
 Write whyA and whyD ONLY in ${ui}; ${lang} appears only when quoting a word or ending.${ko}
@@ -3041,7 +3045,7 @@ Return JSON exactly like: {"items":[{"id":1,"ex":"","exMean":"","a":"","d":["","
     if (!it || !ex || !a || !ex.includes(a) || d.length < 3 || (!c[exF] && norm(ex) === norm(other))){ CZBAD.add(id); return; }
     if (!c[exF]){ c[exF] = ex; c[meanF] = String(it.exMean || "").trim(); }
     const whyD = arrOf(it.whyD).map(x => String(x).trim());
-    c[czF] = { ko: c.ko, ex, a, d: d.slice(0, 3), whyA: String(it.whyA || "").trim(), whyD: d.slice(0, 3).map((_, x) => whyD[x] || ""), ui: UI };
+    c[czF] = { ko: c.ko, ex, a, d: d.slice(0, 3), whyA: String(it.whyA || "").trim(), whyD: d.slice(0, 3).map((_, x) => whyD[x] || ""), ui: UI, v: CZ_V };
     n++;
   });
   if (n) save();
@@ -3516,7 +3520,8 @@ function renderQuiz(item){
     // the right form (as the card, so answerChoice knows it) among wrong forms and other words; k: which wrong one, for its explanation
     const opts = shuffle([{ id: c.id, ko: z.a }, ...z.d.map((ko, k) => ({ id: "czd" + k, ko, k }))]);
     item.opts = opts;
-    answer = `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-i="${i}"><span class="k">${i+1}</span><span lang="${TL}" style="font-size:20px">${esc(o.ko)}</span></button>`).join("")}</div>`;
+    answer = `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-i="${i}"><span class="k">${i+1}</span><span lang="${TL}" style="font-size:20px">${esc(o.ko)}</span></button>`).join("")}</div>`
+      + (czMean(c, z) ? `<div class="row cz-hint-row"><button class="btn-ghost" id="czHint">Hint</button></div>` : "");
   } else if (mode === "listen2kc"){
     const opts = shuffle([c, ...soundAlikes(c, 3)]);
     item.opts = opts;
@@ -3539,6 +3544,9 @@ function renderQuiz(item){
   if (mode === "listen2m" || mode === "listen2ko" || mode === "listen2kc" || mode === "ko2m") setTimeout(()=>speak(c.ko), 250);
   if (item.opts){
     $$("#qBox .choice").forEach(b => b.onclick = () => answerChoice(item, +b.dataset.i));
+    // fill in the blank: the hint is the sentence's translation (for when two options seem to fit); costs the Easy grade like any hint
+    const czh = $("#czHint");
+    if (czh) czh.onclick = () => { item.hinted = true; czh.parentNode.classList.add("hidden"); $("#qBox .cz-s").insertAdjacentHTML("afterend", `<div class="cz-mean">${esc(czMean(c, z))}</div>`); };
   } else if (SPEAK_MODES.includes(mode)){
     $("#sayRec").onclick = () => { if (item.busy || item.answered || FR.starting) return; FR.rec || FR.recog ? sayStop() : sayStart(item); };
     // not while AI is grading: its answer would land on the typed question
@@ -3722,7 +3730,8 @@ function finish(item, ok, typed, extra){
     const s = $("#qBox .cz-s");
     // 🔊 at the end of the Korean sentence (it reads that sentence), the translation on its own line under it
     if (s){ s.innerHTML = czSentence(z, true, `<button class="speak sm cz-say" data-say="${esc(z.ex)}" title="${L("Nghe cả câu", "Listen to the sentence")}" aria-label="${L("Nghe cả câu", "Listen to the sentence")}">${ic("speaker-high")}</button>`);
-      if (czMean(c, z)) s.insertAdjacentHTML("afterend", `<div class="cz-mean">${esc(czMean(c, z))}</div>`); bindSay(s); }
+      if (czMean(c, z) && !$("#qBox .cz-mean")) s.insertAdjacentHTML("afterend", `<div class="cz-mean">${esc(czMean(c, z))}</div>`); bindSay(s); }
+    const hr = $("#qBox .cz-hint-row"); if (hr) hr.classList.add("hidden");   // answered: the hint has nothing left to give
     const cue = $("#qBox .cz-cue"); if (cue) cue.remove();   // the meaning is in the answer line now
     // typed: the box itself shows what they wrote, the wrong part in red (instead of a "You wrote" line under it)
     const inp = $("#typeIn"); if (inp && typed) inp.outerHTML = `<div id="typeIn" class="cz-typed" lang="${TL}">${ok ? esc(typed) : markWrong(typed, z.a)}</div>`;   // right in another form (학교로 for 학교에): nothing red
