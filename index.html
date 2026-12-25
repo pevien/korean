@@ -688,7 +688,7 @@ b.cz-gap{color:var(--ok);background:var(--ok-soft)}
 .cz-typed{font-size:18px;padding:12px;text-align:left;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg)} .cz-typed .wrong{color:var(--bad)}
 .qfb .fb-ans .fb-base,.qfb .fb-ans .fb-base span{color:var(--muted);font-weight:400}
 .qfb .cz-why{margin-top:6px;font-size:16px;line-height:1.45}   /* the main thing to read here: same size as the translation above (.cz-mean) and the verdict */
-.qfb .cz-why p:first-child{margin-top:0} .qfb .cz-why p{margin:6px 0 0} .qfb .cz-why b{color:var(--text)} .qfb .cz-why b.wrong{color:var(--bad)} .qfb .cz-why b.right{color:var(--ok)}
+.qfb .cz-why p:first-child{margin-top:0} .qfb .cz-why p{margin:6px 0 0} .qfb .cz-why b{color:var(--text)} .qfb .cz-why b.wrong{color:var(--bad)} .qfb .cz-why b.right{color:var(--ok)} .qfb .cz-why b.other{color:var(--muted)}
 /* study hint ("Starts with: 밥 · 1 characters"): green text right by the Hint button, hidden until the first tap */
 .hint-box{display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%;margin:12px auto 0;color:var(--ok);font-size:15px}   /* green, like the reader's "Tap 🎙 …" hint */
 .hint-box:has(#hintTxt:empty){display:none}
@@ -1398,6 +1398,7 @@ body.tu-on .toast{z-index:36}
       <button class="btn-danger" style="width:100%;margin-top:10px" id="resetBtn">Delete all data</button>
     </div>
     <div class="card guide" id="guideCard" data-noi18n></div>
+    <p class="small muted" id="appVer" data-noi18n style="text-align:center;margin:4px 0 12px"></p>
   </section>
 </div>
 
@@ -1467,6 +1468,9 @@ const HANGUL = /[가-힣ᄀ-ᇿ㄰-㆏]/;
 const UI = (() => { try { const d = JSON.parse(localStorage.getItem("hangulCards.v1") || "{}"); return (d.settings && d.settings.uiLang) || "vi"; } catch(e){ return "vi"; } })();
 document.documentElement.lang = UI;
 const L = (v, e) => UI === "vi" ? v : e;
+// the app's version: the same name as the service worker's cache (sw.js CACHE), bumped together with it on every release —
+// shown at the bottom of Settings so you can tell whether a phone runs the new code (tests/consistency_test.py keeps the two equal)
+const APP_V = "hangul-v97";
 const uiLangName = () => ({ vi: "Vietnamese", en: "English" }[UI] || "English");   // unknown/unset → English
 /* ---------------- courses: the language being learned ---------------- */
 // One app, several courses (like Duolingo). Every card / passage / talk carries .lang — missing means "ko", the original
@@ -3103,6 +3107,8 @@ function czWhy(item, ok, judged){
   if (judged) rows.push(`<p>${item.typed ? `<b class="${ok ? "right" : "wrong"}" lang="${TL}">${esc(item.typed)}</b> — ` : ""}${esc(judged)}</p>`);
   else if (!ok && item.pickD != null && z.whyD[item.pickD]) rows.push(`<p><b class="wrong" lang="${TL}">${esc(z.d[item.pickD])}</b> — ${esc(z.whyD[item.pickD])}</p>`);
   if (z.whyA) rows.push(`<p><b class="right" lang="${TL}">${esc(z.a)}</b> — ${esc(z.whyA)}</p>`);
+  // choosing: every option gets its reason (written with the question anyway) — the other wrong ones last, their names muted
+  if (item.mode === "cz2pick") z.d.forEach((d, k) => { if (k !== item.pickD && z.whyD[k]) rows.push(`<p><b class="other" lang="${TL}">${esc(d)}</b> — ${esc(z.whyD[k])}</p>`); });
   return rows.length ? `<div class="cz-why" data-noi18n>${rows.join("")}</div>` : "";
 }
 
@@ -5534,6 +5540,7 @@ function editRow(li, c){
 
 /* ---------------- settings ---------------- */
 function renderSettings(){
+  $("#appVer").textContent = L("Phiên bản ", "Version ") + APP_V.replace(/^hangul-/, "");
   $("#setNew").value = S.settings.newPerDay;
   $$("[data-mode]").forEach(i => i.checked = !!S.settings.modes[i.dataset.mode]);
   $("#czNote").textContent = L("Điền vào chỗ trống cần Gemini key: AI soạn câu hỏi và giải thích.", "Fill in the blank needs a Gemini key: AI writes the questions and explanations.");

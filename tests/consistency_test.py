@@ -20,6 +20,12 @@ def A():
     named = set(re.findall(r"hangul-v\d+", read("docs/architecture.md")))
     assert named == { cache }, f"sw.js uses {cache}, docs name {sorted(named)}"
 
+def E():
+    """index.html's APP_V (the version shown in Settings) is the cache name sw.js uses: both are bumped together."""
+    cache = re.search(r'const CACHE = "([^"]+)"', SW).group(1)
+    app = re.search(r'const APP_V = "([^"]+)"', read("index.html")).group(1)
+    assert app == cache, f"index.html APP_V is {app}, sw.js CACHE is {cache}"
+
 def B():
     """Every file the service worker pre-caches exists."""
     shell = json.loads(re.search(r"const SHELL = (\[[^\]]*\])", SW).group(1).replace("'", '"'))
@@ -85,7 +91,7 @@ def D():
     assert not vi, "English left in the Vietnamese UI:\n" + "\n".join(f"  [{k}] {t}" for k, v in vi.items() for t in v)
     assert not srv_errs, srv_errs
 
-SCEN = { "A": A, "B": B, "C": C, "D": D }
+SCEN = { "A": A, "B": B, "C": C, "D": D, "E": E }
 
 if __name__ == "__main__":
     pick = [a.upper() for a in sys.argv[1:]] or list(SCEN)

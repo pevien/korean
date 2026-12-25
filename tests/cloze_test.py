@@ -170,6 +170,8 @@ def A(page):
         wrong.click(); page.wait_for_selector("#fb .dock")
         fb = page.inner_text("#fb")
         check(f"A {w}: wrong pick explained, then why the answer fits", z["whyD"][1] in fb and z["whyA"] in fb and fb.index(z["whyD"][1]) < fb.index(z["whyA"]))
+        names = [b.inner_text() for b in page.query_selector_all("#fb .cz-why b")]
+        check(f"A {w}: every option explained: the pick, the answer, then the other two (muted)", names == [z["d"][1], z["a"], z["d"][0], z["d"][2]] and len(page.query_selector_all("#fb .cz-why b.other")) == 2, str(names))
         check(f"A {w}: wrong pick red, answer green in the explanation", page.inner_text("#fb .cz-why b.wrong") == z["d"][1] and page.inner_text("#fb .cz-why b.right") == z["a"])
         check(f"A {w}: blank filled with the answer", page.inner_text("#qBox .cz-s b.cz-gap") == z["a"])
         check(f"A {w}: translation of that sentence shown after answering", mean in page.inner_text("#qBox .cz-mean"))
@@ -249,6 +251,9 @@ def E(page):
     btn.click(); page.wait_for_selector("#fb .dock")
     check("E: the second sentence's translation", cards(page)[w]["exMean2"] in page.inner_text("#qBox .cz-mean"))
     check("E: right answer: its explanation", z["whyA"] in page.inner_text("#fb") and "Chính xác" in page.inner_text("#fb"))
+    names = [b.inner_text() for b in page.query_selector_all("#fb .cz-why b")]
+    check("E: right answer: the answer, then all three wrong options (muted)", names == [z["a"]] + z["d"] and len(page.query_selector_all("#fb .cz-why b.other")) == 3, str(names))
+    page.screenshot(path=f"{SP}/pick-right.png", full_page=True)
 
 def F(page):
     """Both examples, each with its own small 🔊 at the end, on the new-word card and in the result box (no key, ordinary question types)."""
