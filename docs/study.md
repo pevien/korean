@@ -236,7 +236,7 @@ Open it from "+ Add words". It has four tabs. Before anything is added, a **prev
   - Due today, New, Learning, Mastered.
   - Tapping the active filter again shows all words.
   - "Due today" lists exactly what the next session will ask.
-- **Each row** shows 🔊, the word, a badge (New / `interval/21 d` / `interval d`), the meaning and both examples. Newest words come first.
+- **Each row** shows 🔊, the word, a badge (New / `interval/21 d` / `interval d`), the meaning and both examples, each as its own block (the sentence with the word in bold, its translation on the next line) behind one thin rule. Newest words come first.
 - **Missing examples bar:** "N words without 2 example sentences — ✨ Add now" (words with one get the second).
 - **Bottom buttons:** Study, or Extra practice when nothing is due, and **Select**.
 

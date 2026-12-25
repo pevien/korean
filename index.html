@@ -821,7 +821,13 @@ input[type=search]{border-radius:var(--r-pill);padding-left:18px;padding-right:1
 #rdVocab li{padding:8px 0}
 #rdVocab .t b{display:block;font-size:17px}
 #rdVocab .badge{flex:0 0 auto}
-.wl .exl{font-size:13px;color:var(--muted);white-space:normal!important;margin-top:2px}
+/* My words: each example its own block (Korean, then its translation under it), both behind one thin rule */
+.wl .t .exs{margin-top:6px;padding-left:10px;border-left:2px solid var(--line);display:grid;gap:8px;white-space:normal;overflow:visible}
+.wl .t .exl,.wl .t .exl div{white-space:normal;overflow:visible}
+.wl .t .exl .exk{font-size:14px;color:var(--text);line-height:1.4}
+.wl .t .exl .exk b{font-size:inherit;font-weight:700}
+.wl .t .exl .exm{font-size:13px;color:var(--muted);line-height:1.4;margin-top:1px}
+.wl .t .exl .exm b{font-size:inherit;font-weight:600}
 /* stays above the tab bar while scrolling a long review list */
 .prev-cta{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;margin:10px -10px 0;padding:10px;
   background:var(--card);border-radius:var(--radius);box-shadow:0 -8px 16px -12px rgba(0,0,0,.35)}
@@ -2268,7 +2274,7 @@ function markFirst(text, needles, ci, grow){
     const k = ci ? n.toLowerCase() : n;
     for (let i = k ? hay.indexOf(k) : -1; i >= 0; i = hay.indexOf(k, i + 1)){
       let e = i + n.length;
-      const g = grow && n === grow;   // a grown needle may run on into its word (eat → eats), so only its start must be a word start
+      const g = !!grow && (Array.isArray(grow) ? grow.includes(n) : n === grow);   // a grown needle may run on into its word (eat → eats), so only its start must be a word start
       if (ci && (letter(text[i - 1]) || (letter(text[e]) && !g))) continue;
       if (g) while (e < text.length && (ci ? letter(text[e]) : /[\uac00-\ud7a3]/.test(text[e]))) e++;
       return esc(text.slice(0, i)) + "<b>" + esc(text.slice(i, e)) + "</b>" + esc(text.slice(e));
@@ -2277,13 +2283,19 @@ function markFirst(text, needles, ci, grow){
   return esc(text);
 }
 function exampleHTML(c){ return exList(c).map(([ex, exMean]) => exampleOne(c, ex, exMean)).join(""); }
-function exampleOne(c, ex, exMean){
-  // the word being learned stands out in its example: Korean by its stem (먹다 → 먹 in 먹어요), the translation only where the meaning shows up as-is
-  // English / Vietnamese: whole words, any case, and an English word keeps its ending (go → goes)
-  const ko = c.ko.trim(), kos = isKo ? [ko, ko.length > 1 && ko.endsWith("다") ? ko.slice(0, -1) : ""] : [ko];
+// an example and its translation as HTML, with the word being learned in bold: Korean by its stem (먹다 → 먹 in 먹어요),
+// the translation only where the meaning shows up as-is; English / Vietnamese: whole words, any case, and an English word keeps its ending (go → goes)
+function exMarked(c, ex, exMean){
+  // Korean: the word, its stem, then the stem without its last syllable, for stems that change (빠지다 → 빠질, 듣다 → 들어요 stays unmarked: one syllable)
+  const ko = c.ko.trim(), stem = ko.length > 1 && ko.endsWith("다") ? ko.slice(0, -1) : "", short = stem.length > 2 && stem.slice(-2, -1) !== " " ? stem.slice(0, -1) : "";   // at least 2 characters: a lone syllable would match anywhere
+  const kos = isKo ? [ko, stem, short] : [ko];
   const means = String(c.meaning || "").replace(/\(.*?\)/g, "").split(/[,;/]/).map(m => m.trim().replace(/^to /i, "")).filter(m => m.length > 1);
-  const exk = isKo ? markFirst(ex, kos, false, kos[1]) : markFirst(ex, kos, !!CO.words, CUR === "en" ? ko : "");
-  return `<div class="ex"><button class="speak sm" data-say="${esc(ex)}">${ic("speaker-high")}</button><div><div class="exk" lang="${TL}">${exk}</div><div class="exm">${markFirst(exMean || "", means, true)}</div></div></div>`;
+  const exk = isKo ? markFirst(ex, kos, false, [stem, short].filter(Boolean)) : markFirst(ex, kos, !!CO.words, CUR === "en" ? ko : "");
+  return [exk, markFirst(exMean || "", means, true)];
+}
+function exampleOne(c, ex, exMean){
+  const [exk, exm] = exMarked(c, ex, exMean);
+  return `<div class="ex"><button class="speak sm" data-say="${esc(ex)}">${ic("speaker-high")}</button><div><div class="exk" lang="${TL}">${exk}</div><div class="exm">${exm}</div></div></div>`;
 }
 function bindSay(root){ root.querySelectorAll("[data-say]").forEach(b => b.onclick = e => { e.stopPropagation(); speak(b.dataset.say); }); }
 
@@ -5417,7 +5429,8 @@ function renderWords(){
     const iv = s === "learn" ? `${c.interval || 0}/21 ${L("ngày", "d")}` : s === "master" ? (c.due <= Date.now() ? L("ôn ngay", "due now") : L("ôn sau " + viTime(timeUntil(c.due)), "review in " + timeUntil(c.due))) : "";   // mastered: when it comes back (the interval read as "days studied")
     return `<li data-id="${c.id}">${pickSel ? `<input type="checkbox" class="wsel" aria-label="${esc(c.ko)}"${pickSel.has(c.id) ? " checked" : ""}>` : ""}
       <div class="t"><div class="wh"><button class="speak sm" data-a="say" title="${L("Nghe", "Listen")}">${ic("speaker-high")}</button><b lang="${TL}">${esc(c.ko)}</b><span class="badge ${cls}" title="${esc(s === "new" ? due : (s === "learn" ? L("Đang học", "Learning") : L("Đã thuộc", "Mastered")) + " · " + due)}">${s === "new" ? t : ""}<span class="iv">${iv}</span></span></div>
-        <div>${esc(c.meaning) || "<i>no meaning</i>"}</div>${exList(c).map(([ex, m]) => `<div class="exl" lang="${TL}">${esc(ex)} <span>· ${esc(m || "")}</span></div>`).join("")}${EXGEN.has(c.id) && needEx(c) ? `<div class="exl"><span class="spinner"></span>${L("Đang viết câu ví dụ…", "Writing an example…")}</div>` : ""}</div>
+        <div>${esc(c.meaning) || "<i>no meaning</i>"}</div>${exList(c).length || EXGEN.has(c.id) ? `<div class="exs">${exList(c).map(([ex, m]) => { const [k, t] = exMarked(c, ex, m);
+          return `<div class="exl"><div class="exk" lang="${TL}">${k}</div>${m ? `<div class="exm">${t}</div>` : ""}</div>`; }).join("")}${EXGEN.has(c.id) && needEx(c) ? `<div class="exl"><span class="spinner"></span>${L("Đang viết câu ví dụ…", "Writing an example…")}</div>` : ""}</div>` : ""}</div>
       ${pickSel ? "" : `<button class="icon-btn more-btn" data-a="more" title="${L("Thêm", "More")}" aria-haspopup="menu" aria-expanded="false">⋯</button>`}</li>`;
   }).join("") : `<li class="muted" style="justify-content:center">${!deck().length ? "No words yet" : today && !q ? L("Hôm nay học xong rồi 🎉", "All done for today 🎉") : "No matches"}</li>`;
   const noEx = deck().filter(c => needEx(c) && !EXGEN.has(c.id)).length;   // the ones AI is already writing don't count
