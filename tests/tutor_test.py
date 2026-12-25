@@ -44,7 +44,7 @@ window.fetch = async (url, opts) => {
     const p0 = (body.contents[0].parts[0] || {}).text || "";
     if (p0.startsWith("Transcribe this")) window.__hearN = (window.__hearN || 0) + 1;   // a separate transcription call (there should be none)
     // a voice message: the tutor transcribes it itself, on a HEARD line before the answer ("HEARD: " alone = didn't catch it)
-    const txt = body.generationConfig.responseMimeType === "text/plain" ? (voice ? (window.__silent ? "HEARD: \n" : "HEARD: \"Xin chào, 안녕하세요 means hello?\"\n") : "") + %s : "{}";
+    const txt = body.generationConfig.responseMimeType === "text/plain" ? (voice ? (window.__silent ? "HEARD: \n" : "HEARD: \"Xin chào, 안녕하세요 means hello?\"\n") : "") + (window.__answer || %s) : "{}";
     window.__thinking = body.generationConfig.thinkingConfig;
     if (String(url).includes("alt=sse")) window.__sse = true;
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: txt }] } }] }));
@@ -229,6 +229,28 @@ def J(page):
     sysp = ask(page, "안녕")["systemInstruction"]["parts"][0]["text"]
     check("J: no grammar line", "marked as learned" not in sysp)
 
+def K(page):
+    """"Thêm từ mỗi ngày vào danh sách": the tutor's ADD lines become words in My words (not shown as text); Undo takes them out."""
+    page.click("#tuFab")
+    page.evaluate("""window.__answer = "Xong rồi nè! 💜\\nADD: **매일** (maeil) = mỗi ngày\\nADD: 사과 = quả táo\\n- ADD: hello = xin chào" """)
+    sysp = ask(page, "thêm từ mỗi ngày vào danh sách từ vựng")["systemInstruction"]["parts"][0]["text"]
+    check("K: prompt explains ADD lines", '"ADD: "' in sysp and "Never write ADD lines" in sysp)
+    cards = page.evaluate("JSON.parse(localStorage.getItem('hangulCards.v1')).cards.map(c => c.ko)")
+    check("K: 매일 saved once, 사과 not duplicated, non-Korean skipped", cards.count("매일") == 1 and cards.count("사과") == 1 and "hello" not in cards, cards)
+    ai = page.inner_text("#tuList .tu-m.ai")
+    check("K: ADD lines hidden from the reply", "ADD" not in ai and "Xong rồi" in ai, ai)
+    box = page.inner_text("#tuList .tu-add")
+    check("K: box lists the added word and the duplicate", "매일" in box and "mỗi ngày" in box and "사과" in box, box)
+    page.screenshot(path=f"{SP}/K-added.png")
+    hist = page.evaluate("window.__bodies.length")
+    page.evaluate("window.__answer = null")
+    body = ask(page, "cảm ơn")
+    check("K: the tutor's history keeps its ADD lines", "ADD: **매일**" in body["contents"][1]["parts"][0]["text"])
+    page.click("#tuList [data-undo]"); page.wait_for_timeout(200)
+    cards = page.evaluate("JSON.parse(localStorage.getItem('hangulCards.v1')).cards.map(c => c.ko)")
+    check("K: Undo removes the added word, keeps the old one", "매일" not in cards and "사과" in cards, cards)
+    check("K: box says undone", "hoàn tác" in page.inner_text("#tuList .tu-add").lower())
+
 with sync_playwright() as pw:
     run(pw, "A", A, key="")
     run(pw, "B", B)
@@ -239,6 +261,7 @@ with sync_playwright() as pw:
     run(pw, "H", H, width=1200)
     run(pw, "I", I, grammar=[{ "id": "ko-do", "lang": "ko", "learned": 5 }, { "id": "ko-man", "lang": "ko", "learned": 0 }])
     run(pw, "J", J, grammar=[{ "id": "ko-man", "lang": "ko", "learned": 0, "note": "x" }])
+    run(pw, "K", K)
 
 fails = [r for r in results if not r[1]]
 for n, ok, info in results: print(("PASS " if ok else "FAIL ") + n + ("" if ok else "  →  " + str(info)))

@@ -1053,6 +1053,10 @@ body.tu-on .toast{z-index:36}
 .tu-m audio{display:block;width:220px;max-width:100%;height:36px;margin-bottom:4px}
 .tu-m .heard{padding:0 4px}   /* what the tutor heard in a voice message */
 .tu-m.tu-wait{color:var(--muted)}
+.tu-add{align-self:flex-start;max-width:86%;margin-top:-4px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-md);font-size:13px;line-height:1.5}   /* words the tutor saved to My words */
+.tu-add .h{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--ok)} .tu-add .h .i{flex:0 0 auto}
+.tu-add ul{margin:4px 0 0;padding-left:18px} .tu-add li{margin:1px 0} .tu-add .dup{color:var(--muted)}
+.tu-add .linkbtn{margin-top:4px;font-size:13px}
 .tu-err{align-self:center;font-size:13px;color:var(--bad);text-align:center}
 .tu-hi{margin:auto 0;text-align:center;padding:8px 6px}
 .tu-hi .tu-av{width:52px;height:52px;font-size:28px;margin:0 auto 8px}
@@ -8693,6 +8697,7 @@ const tuSystem = () => `${tuPersona(TU.idol)}You are a warm, patient ${CO.en} te
 - If they are in the middle of a quiz question, give hints first; give the answer straight away only when they ask for it.
 - Off-topic questions: answer briefly, then steer back to ${CO.en}.
 - Drills: when they ask you to quiz them, ask them questions one by one, or give sentences to translate, run it as a series: one question at a time; after each answer, briefly say if it's right (and the fix if not), then give the next question in the same message right away — don't wait to be asked. Keep going until the number they asked for is done (say which one it is, e.g. 3/5), or, if they gave no number, until they say stop or switch topic. Follow the direction they ask for: if they want to be asked in ${uiLangName()} and answer in ${CO.en}, write the question only in ${uiLangName()} — no ${CO.en} word, pronunciation or hint that gives the answer away (and the other way round).
+- Their word list: the app can save words to the learner's list ("My words") for flashcard review. Only when they clearly ask to add or save words to their list (e.g. "thêm từ mỗi ngày vào danh sách", "add these words", "lưu mấy từ vừa rồi"), put at the very end of your reply one line per word: "ADD: " + the ${CO.en} word in its dictionary form (${CO.en} ${CO.script} only) + " = " + its short meaning in ${uiLangName()}. When they name it in ${uiLangName()}, pick the most common ${CO.en} word for it. "These / those words" means the ${CO.en} words from the chat or the screen above. At most 20 lines. Never write ADD lines when they didn't ask to save. Above them, just confirm in a few words (and add a tip if useful); don't list the words again, and don't say whether they were already in the list — the app shows what it saved.
 ${tuGrammar()}What the app is showing them right now (context only — it may be unrelated to the question):
 """
 ${tuScreen() || "(nothing)"}
@@ -8722,9 +8727,9 @@ function tuHello(){
 }
 function tuRender(){
   const list = $("#tuList");
-  list.innerHTML = (TU.msgs.length ? TU.msgs.map(m => m.role === "user"
+  list.innerHTML = (TU.msgs.length ? TU.msgs.map((m, i) => m.role === "user"
       ? `<div class="tu-m me">${m.img ? `<img src="${m.img}" alt="">` : ""}${m.audio ? `<audio controls src="${m.audio}"></audio>` : ""}${m.heard ? `<div class="t heard" lang="${TL}">${esc(m.heard)}</div>` : ""}${m.text ? `<div class="t">${esc(m.text)}</div>` : ""}</div>`
-      : `<div class="tu-m ai">${tuMd(m.text)}</div>`).join("") : tuHello())
+      : `<div class="tu-m ai">${tuMd(m.text)}</div>${tuAddBox(m, i)}`).join("") : tuHello())
     + (TU.busy && !TU.msgs.some(m => m.live) ? `<div class="tu-m ai tu-wait"><span class="spinner"></span>${L("Đang nghĩ…", "Thinking…")}</div>` : "")
     + (TU.err && !TU.busy ? `<div class="tu-err">⚠️ ${esc(TU.err)} <button class="linkbtn" id="tuRetry">${L("Thử lại", "Try again")}</button></div>` : "");
   list.scrollTop = list.scrollHeight;
@@ -8736,6 +8741,7 @@ $("#tuList").onclick = e => {
   const q = e.target.closest(".tu-chips button");
   if (q){ $("#tuIn").value = q.dataset.q; return tuSend(); }
   if (e.target.closest("#tuRetry")) return tuAsk();
+  const u = e.target.closest("[data-undo]"); if (u) return tuUndoAdd(TU.msgs[+u.dataset.undo]);
   const b = e.target.closest("b.say"); if (b) speak(b.textContent.trim());
 };
 
@@ -8787,13 +8793,45 @@ async function tuAsk(){
     if (g !== TU.gen) return;
     const last = TU.msgs[TU.msgs.length - 1], hd = ans.match(/^\**HEARD:?\**:?[ \t]*(.*)(?:\n|$)/i);
     if (hd){ ans = ans.slice(hd[0].length).trim(); if (last.audio && !last.heard) last.heard = hd[1].replace(/\*+/g, "").replace(/^["“]|["”]$/g, "").trim(); }
+    const raw = ans, add = tuTakeAdds(ans); ans = add.text;   // "ADD:" lines: words to save (kept in the history, so the tutor knows it saved them)
     // a sign-off line ("Jin", "— Jimin 💜") is dropped: the header already says who is talking
     if (TU.idol) ans = ans.replace(new RegExp(`\\n+[\\s*_—–~-]*${TU.idol.name.replace(/[-\s]/g, "[-\\s]?")}[\\s*_.!~\\p{Extended_Pictographic}\\uFE0F]*$`, "iu"), "").trim();
-    TU.msgs.push({ role: "model", text: ans, parts: [{ text: ans }] });
+    TU.msgs.push({ role: "model", text: ans, parts: [{ text: raw }], added: add.words.length ? tuSaveWords(add.words) : null });
   } catch(e){ if (g === TU.gen) TU.err = e.message || String(e); }
   finally { if (g === TU.gen){ TU.busy = false; tuRender(); } }
 }
 const tuNote = t => { $("#tuNote").textContent = t; };
+/* asked to, the tutor saves words to My words: it ends its reply with "ADD: word = meaning" lines, which the app takes out and adds */
+function tuTakeAdds(ans){
+  const words = [];
+  const text = ans.replace(/^[ \t]*[-*•]?[ \t]*\**ADD:\**[ \t]*(.+?)(?:[ \t]*(?:=|\||—|–)[ \t]*(.*?))?[ \t]*$\n?/gmu, (_, ko, meaning) => {
+    ko = ko.replace(/\*+/g, "").replace(/^["“'‘]|["”'’]$/g, "").replace(/\s*\([^)]*\)\s*$/, "").trim();   // a (romanisation) after the word
+    if (ko && CO.is(ko) && words.length < 20) words.push({ ko, meaning: (meaning || "").replace(/\*+/g, "").trim() });
+    return "";
+  }).trim();
+  return { text, words };
+}
+function tuSaveWords(words){
+  const have = new Set(deck().map(c => norm(c.ko))), dup = words.filter(w => have.has(norm(w.ko)));
+  const r = addCards(words.filter(w => !have.has(norm(w.ko))));
+  if (curView === "words") renderWords();
+  return { ids: r.cards.map(c => c.id), words: r.cards.map(c => ({ ko: c.ko, meaning: c.meaning })), dup: dup.map(w => w.ko), undone: false };
+}
+function tuAddBox(m, i){
+  const a = m.added; if (!a) return "";
+  if (a.undone) return `<div class="tu-add"><span class="dup">${L("Đã hoàn tác — không thêm từ nào.", "Undone — no words added.")}</span></div>`;
+  return `<div class="tu-add">${a.words.length ? `<div class="h">${ic("check")}${L(`Đã thêm ${a.words.length} từ vào Từ của tôi`, `Added ${a.words.length} word${a.words.length === 1 ? "" : "s"} to My words`)}</div>
+    <ul>${a.words.map(w => `<li><b lang="${TL}">${esc(w.ko)}</b>${w.meaning ? " — " + esc(w.meaning) : ""}</li>`).join("")}</ul>` : ""}
+    ${a.dup.length ? `<div class="dup">${L("Đã có trong danh sách", "Already in your list")}: <span lang="${TL}">${esc(a.dup.join(", "))}</span></div>` : ""}
+    ${a.ids.length ? `<button class="linkbtn" data-undo="${i}">${L("Hoàn tác", "Undo")}</button>` : ""}</div>`;
+}
+function tuUndoAdd(m){   // only the words not studied yet (a review since then is kept)
+  if (!m || !m.added || m.added.undone) return;
+  const ids = new Set(m.added.ids);
+  S.cards = S.cards.filter(c => !ids.has(c.id) || c.last);
+  m.added.undone = true; save(); refreshHome(); if (curView === "words") renderWords();
+  tuRender();
+}
 
 /* voice question: tap 🎙 to record, tap ⏹ to send */
 async function tuRecStart(){

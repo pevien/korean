@@ -38,6 +38,14 @@ A floating 💬 bubble in the bottom-right corner opens a chat with an AI tutor.
 - **During a quiz** it gives hints first and only gives the answer when you ask for it.
 - Bold words in the course language are underlined; tap one to hear it.
 
+## Saving words to My words
+
+- Ask in the chat, e.g. "thêm từ mỗi ngày vào danh sách từ vựng", "lưu mấy từ vừa rồi". The tutor picks the course-language word (매일) and a short meaning.
+- The tutor ends its reply with `ADD: word = meaning` lines (at most 20). The app takes them out of the reply and adds the words through `addCards`, like the Add words screen: words already in the list are skipped, text not in the course's script is ignored, and example sentences are generated as usual.
+- Under the reply, a box lists the words added and the ones already in the list, with **Undo** (removes the added words that haven't been studied yet).
+- The ADD lines stay in the chat history sent back to the tutor, so it knows what it saved.
+- It only adds when asked to; a plain question never saves anything.
+
 ## Chat history
 
 - The chat is kept until you reload or tap ✎ (new chat).
@@ -45,5 +53,5 @@ A floating 💬 bubble in the bottom-right corner opens a chat with an AI tutor.
 
 ## Code and test
 
-- Code: the `TU` block (`TU_BTS`, `tuPickIdol`, `tuSync`, `tuPlace`, `tuSystem`, `tuAsk`) in `index.html`. `save()` calls `window.__tutorSync`, which is how adding or removing the key shows or hides the bubble.
+- Code: the `TU` block (`TU_BTS`, `tuPickIdol`, `tuSync`, `tuPlace`, `tuSystem`, `tuAsk`, and `tuTakeAdds` / `tuSaveWords` / `tuUndoAdd` for saving words) in `index.html`. `save()` calls `window.__tutorSync`, which is how adding or removing the key shows or hides the bubble.
 - Test: `tests/tutor_test.py` (Gemini, the mic and photos faked).
