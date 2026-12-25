@@ -42,9 +42,10 @@ A floating 💬 bubble in the bottom-right corner opens a chat with an AI tutor.
 
 - Ask in the chat, e.g. "thêm từ mỗi ngày vào danh sách từ vựng", "lưu mấy từ vừa rồi". The tutor picks the course-language word (매일) and a short meaning.
 - The tutor ends its reply with `ADD: word = meaning` lines (at most 20). The app takes them out of the reply and adds the words through `addCards`, like the Add words screen: words already in the list are skipped, text not in the course's script is ignored, and example sentences are generated as usual.
-- Under the reply, a box lists the words added and the ones already in the list, with **Undo** (removes the added words that haven't been studied yet).
+- Under the reply, a box titled "✓ Đã thêm N từ" lists the words added and the ones already in the list, with **↶ Hoàn tác / Undo** at its top right (removes the added words that haven't been studied yet).
 - The ADD lines stay in the chat history sent back to the tutor, so it knows what it saved.
-- It only adds when asked to; a plain question never saves anything.
+- It only adds when asked to; a plain question never saves anything. It adds exactly the words asked for: never words it picks itself, and words on the screen only when the learner points at them ("these words", "từ trên màn hình", "lưu từ này"). The screen is sent with every question as context, which is how it once added a word from the review underneath unasked.
+- In its reply the tutor only confirms in a few words, without naming the words: the box ("Đã thêm N từ" / "Added N words") is the one record of what was saved, so the two can't disagree.
 
 ## Chat history
 

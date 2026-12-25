@@ -81,6 +81,8 @@ window.fetch = async (url, opts) => {
         if (ONLY1 && k === 1) return { id: it.id, a: "zzz", d: [] };
         return Object.assign({ id: it.id, ex: it.example, exMean: "" }, qs[k], it.example ? { ex: it.example } : {});
       }) };
+    } else if (p.includes("Write them again")) {
+      out = { whyA: "MỚI: giải thích lại đáp án.", whyD: ["MỚI 1.", "MỚI 2.", "MỚI 3."], whyT: "MỚI: nhận xét câu gõ." };
     } else if (p.includes("The learner typed:")) {
       const t = p.match(/The learner typed: "(.*)"/)[1];
       out = t === "학교로" ? { ok: true, why: "Đúng: 학교로 가요 cũng tự nhiên, 로 chỉ hướng đi." }
@@ -208,7 +210,7 @@ def B(page):
             check("B 먹다: Gemini's why and the answer's why, no 'you wrote' line", "Sai đuôi" in fb and z["whyA"] in fb and "Bạn gõ" not in fb, fb[:300])
             check("B 먹다: what was typed leads the explanation in red, the answer in green", page.inner_text("#fb .cz-why b.wrong") == "먹었다고" and page.inner_text("#fb .cz-why b.right") == "먹었어요")
             check("B 먹다: the typed box marks the wrong part red", "".join(b.inner_text() for b in page.query_selector_all("#qBox .cz-typed b.wrong")) == "다고")
-            ft = fb.replace("\n", " ")
+            ft = fb.replace("\n", " ").replace("Giải thích lại", "")   # the Explain again button isn't a label
             check("B 먹다: verdict, then the explanation — no answer line, no label", "Từ đúng" not in ft and "Giải thích" not in ft and ft.index("Sai đuôi") < ft.index("먹었어요 —"), ft[:200])
             check("B 먹다: I was right offered", page.query_selector("#typoBtn"))
             sizes = page.evaluate("[...document.querySelectorAll('#fb .fb-t, #fb .cz-why p, #fb .cz-why b, #qBox .cz-mean')].map(e => getComputedStyle(e).fontSize)")
@@ -233,6 +235,24 @@ def G(page):
     page.reload(); page.wait_for_timeout(1500)
     st = state(page)
     check("G: old questions written again", all(c["cz"].get("v") == 2 for c in st["cards"] if c.get("cz")), str([c["cz"].get("v") for c in st["cards"] if c.get("cz")]))
+
+def H(page):
+    """Explain again: AI rewrites the explanation, it shows at once and replaces the old one on the card."""
+    restart(page)
+    w, z, k = which(page)
+    if not w: check("H: a fill-in-the-blank question", False); return
+    page.query_selector_all("#qBox .choice")[0].click(); page.wait_for_selector("#fb .dock")
+    check("H: Explain again offered", page.query_selector("#fb .fb-t .cz-redo") and "Giải thích lại" in page.inner_text("#fb .cz-redo"))
+    page.click("#fb .cz-redo")
+    page.wait_for_function("document.querySelector('#fb .cz-why') && document.querySelector('#fb .cz-why').innerText.includes('MỚI 1.')", timeout=5000)
+    fb = page.inner_text("#fb .cz-why")
+    check("H: new explanations shown, old ones gone", "MỚI: giải thích lại" in fb and "MỚI 3." in fb and z["whyA"] not in fb, fb[:200])
+    check("H: button back for another try", len(page.query_selector_all("#fb .cz-redo")) == 1 and not page.query_selector("#fb .cz-redo[disabled]"))
+    saved = cards(page)[w]["cz2" if k else "cz"]
+    check("H: saved over the old explanation on the card", saved["whyA"] == "MỚI: giải thích lại đáp án." and saved["whyD"] == ["MỚI 1.", "MỚI 2.", "MỚI 3."] and saved["a"] == z["a"] and saved["d"] == z["d"])
+    redo = [p for p in page.evaluate("window.__prompts") if "Write them again" in p]
+    check("H: rewrite prompt in Vietnamese, avoids jargon, shows the old text", redo and "in Vietnamese" in redo[0] and "jargon" in redo[0] and z["whyA"] in redo[0])
+    page.screenshot(path=f"{SP}/redo.png", full_page=True)
 
 def D(page):
     """No key: the types are skipped and Settings says they need one."""
@@ -289,6 +309,7 @@ with sync_playwright() as pw:
     run(pw, "D", D, ["cz2pick", "ko2m"], key="")
     run(pw, "E", E, ["cz2pick"], rnd=0.99)
     run(pw, "G", G, ["cz2pick"])
+    run(pw, "H", H, ["cz2pick"])
     run(pw, "F", F, ["ko2m"], key="", deck=two_ex(), new=1)
 
 bad = [r for r in results if not r[1]]

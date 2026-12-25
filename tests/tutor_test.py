@@ -235,12 +235,15 @@ def K(page):
     page.evaluate("""window.__answer = "Xong rồi nè! 💜\\nADD: **매일** (maeil) = mỗi ngày\\nADD: 사과 = quả táo\\n- ADD: hello = xin chào" """)
     sysp = ask(page, "thêm từ mỗi ngày vào danh sách từ vựng")["systemInstruction"]["parts"][0]["text"]
     check("K: prompt explains ADD lines", '"ADD: "' in sysp and "Never write ADD lines" in sysp)
+    check("K: prompt: only the words asked for, screen words only when pointed at, no naming them in the reply",
+          "Add exactly the words they ask for" in sysp and "never a word from the screen unless they point at it" in sysp and "without naming the words you add" in sysp)
     cards = page.evaluate("JSON.parse(localStorage.getItem('hangulCards.v1')).cards.map(c => c.ko)")
     check("K: 매일 saved once, 사과 not duplicated, non-Korean skipped", cards.count("매일") == 1 and cards.count("사과") == 1 and "hello" not in cards, cards)
     ai = page.inner_text("#tuList .tu-m.ai")
     check("K: ADD lines hidden from the reply", "ADD" not in ai and "Xong rồi" in ai, ai)
     box = page.inner_text("#tuList .tu-add")
     check("K: box lists the added word and the duplicate", "매일" in box and "mỗi ngày" in box and "사과" in box, box)
+    check("K: box title is short: 'Đã thêm 1 từ'", "Đã thêm 1 từ" in box and "Từ của tôi" not in box, box)
     page.screenshot(path=f"{SP}/K-added.png")
     hist = page.evaluate("window.__bodies.length")
     page.evaluate("window.__answer = null")
