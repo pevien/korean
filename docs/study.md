@@ -62,7 +62,7 @@ Tapping one of the first three tiles opens My words filtered to that group. Tapp
 
 ### New words
 
-A new word first appears as a **NEW WORD** card. It shows the word with 🔊 beside it (same row as on quiz cards), the meaning and both example sentences, each with its 🔊 and translation. A long word shrinks to fit the card instead of breaking mid-word. Tap **Got it →** to continue. The word comes back as a quiz 2–3 items later. Letters from the alphabet table are introduced before ordinary words, oldest first.
+A new word first appears as a **NEW WORD** card. It shows the word with 🔊 beside it (same row as on quiz cards), the meaning and both example sentences: each sentence with a small muted 🔊 at its end (as in My words), its translation under it, both behind one thin rule like My words (no boxes). A long word shrinks to fit the card instead of breaking mid-word. Tap **Got it →** to continue. The word comes back as a quiz 2–3 items later. Letters from the alphabet table are introduced before ordinary words, oldest first.
 
 ### Question types
 
@@ -236,7 +236,7 @@ Open it from "+ Add words". It has four tabs. Before anything is added, a **prev
   - Due today, New, Learning, Mastered.
   - Tapping the active filter again shows all words.
   - "Due today" lists exactly what the next session will ask.
-- **Each row** shows 🔊, the word, a badge (New / `interval/21 d` / `interval d`), the meaning and both examples, each as its own block (the sentence with the word in bold, its translation on the next line) behind one thin rule. Newest words come first.
+- **Each row** shows 🔊, the word, a badge (New / `interval/21 d` / `interval d`), the meaning and both examples, each as its own block (the sentence with the word in bold and a small muted 🔊 glued to its end, its translation on the next line) behind one thin rule. Newest words come first.
 - **Missing examples bar:** "N words without 2 example sentences — ✨ Add now" (words with one get the second).
 - **Bottom buttons:** Study, or Extra practice when nothing is due, and **Select**.
 

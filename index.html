@@ -673,9 +673,8 @@ body.ar-conv-on{overflow:hidden}
 .qfb .say-iss .issue:first-child{padding-top:4px}
 .qfb .say-iss b{color:var(--text)}
 .qfb .say-iss .tip{color:var(--muted);margin-top:3px}
-.qfb .ex{margin-top:12px;padding:12px 0 0;background:none;border-radius:0;border-top:1px solid var(--line)}   /* the example sits inside the result box, split off by a hairline */
-.qfb .ex .exk,.qfb .ex .exm{font-size:15px}
-.qfb .ex + .ex{margin-top:8px;padding-top:0;border-top:0}   /* both examples under one hairline */   /* same size as the feedback lines above it; the new-word card keeps 16px */
+.qfb .exs{margin-top:12px;padding:12px 0 0;border-left:0;border-top:1px solid var(--line);gap:8px}   /* in the result box: split off by a hairline instead of the rule */
+.qfb .ex .exk,.qfb .ex .exm{font-size:15px}   /* same size as the feedback lines above it; the new-word card keeps 16px */
 /* fill in the blank: the sentence big and centred, the blank an underline; after the answer the blank holds it, coloured */
 .cz-s{font-size:22px;line-height:1.6;text-align:center;margin:6px 0 0}
 .cz-gap{display:inline-block;min-width:4em;height:1.1em;vertical-align:-.15em;border-bottom:2px solid var(--accent);margin:0 2px}
@@ -813,11 +812,20 @@ input[type=search]{border-radius:var(--r-pill);padding-left:18px;padding-right:1
 @keyframes pop{40%{transform:scale(1.15)}}
 @media (prefers-reduced-motion: reduce){.cheer-m,.stat.pop{animation:none}}
 /* examples */
+/* examples (new-word card, result box): like My words — each sentence over its translation, both behind one thin rule, no boxes */
+.exs{margin-top:14px;padding-left:12px;border-left:2px solid var(--line);display:grid;gap:10px;text-align:left}
+.exs .ex{margin:0;padding:0;background:none;border-radius:0;display:block}
+/* grammar examples keep their own box: 🔊 on the left, sentence and translation beside it */
 .ex{margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:var(--r-md);text-align:left;display:flex;gap:10px;align-items:flex-start}
-.ex > .speak.sm{flex:0 0 auto}   /* a round button, not squeezed into a pill by a long sentence */
+.ex > .speak.sm{flex:0 0 auto}
+/* an example's 🔊 (word list, new-word card, result box): just the icon, muted, in the line — no round background, no extra
+   line height; a bigger tap area than it looks. Glued to the last word (.ex-end) so it never wraps alone */
+.ex-end{white-space:nowrap}
+.speak.sm.ex-say{display:inline-flex;width:auto;height:auto;background:none;color:var(--muted);font-size:15px;padding:6px;margin:-6px -6px -6px 0;vertical-align:-2px}
+.speak.sm.ex-say:hover{color:var(--accent)}
 .ex .exk,.ex .exm{font-size:16px;line-height:1.35} .ex .exm{color:var(--muted);margin-top:4px}
-.ex .exm b{font-weight:600}
-.ex + .ex{margin-top:6px}   /* the second example right under the first */   /* the meaning stands out by weight only, it stays muted like the rest of the translation */
+.ex .exm b{font-weight:600}   /* the meaning stands out by weight only, it stays muted like the rest of the translation */
+
 #rdVocab li{padding:8px 0}
 #rdVocab .t b{display:block;font-size:17px}
 #rdVocab .badge{flex:0 0 auto}
@@ -826,6 +834,8 @@ input[type=search]{border-radius:var(--r-pill);padding-left:18px;padding-right:1
 .wl .t .exl,.wl .t .exl div{white-space:normal;overflow:visible}
 .wl .t .exl .exk{font-size:14px;color:var(--text);line-height:1.4}
 .wl .t .exl .exk b{font-size:inherit;font-weight:700}
+
+
 .wl .t .exl .exm{font-size:13px;color:var(--muted);line-height:1.4;margin-top:1px}
 .wl .t .exl .exm b{font-size:inherit;font-weight:600}
 /* stays above the tab bar while scrolling a long review list */
@@ -2282,7 +2292,8 @@ function markFirst(text, needles, ci, grow){
   }
   return esc(text);
 }
-function exampleHTML(c){ return exList(c).map(([ex, exMean]) => exampleOne(c, ex, exMean)).join(""); }
+// both examples in one block (.exs): behind a thin rule like My words; in the result box under a hairline
+function exampleHTML(c){ const xs = exList(c); return xs.length ? `<div class="exs">${xs.map(([ex, exMean]) => exampleOne(c, ex, exMean)).join("")}</div>` : ""; }
 // an example and its translation as HTML, with the word being learned in bold: Korean by its stem (먹다 → 먹 in 먹어요),
 // the translation only where the meaning shows up as-is; English / Vietnamese: whole words, any case, and an English word keeps its ending (go → goes)
 function exMarked(c, ex, exMean){
@@ -2293,9 +2304,16 @@ function exMarked(c, ex, exMean){
   const exk = isKo ? markFirst(ex, kos, false, [stem, short].filter(Boolean)) : markFirst(ex, kos, !!CO.words, CUR === "en" ? ko : "");
   return [exk, markFirst(exMean || "", means, true)];
 }
+// the example's own 🔊: a small muted icon glued to the sentence's last word, so it never wraps onto a line of its own
+// (exk is marked HTML; its tags (<b>) hold no spaces, so the last space is the text's)
+function exWithSay(exk, ex){
+  const sp = exk.lastIndexOf(" ");
+  const say = `<button class="speak sm ex-say" data-say="${esc(ex)}" title="${L("Nghe câu", "Listen")}" aria-label="${L("Nghe câu", "Listen")}">${ic("speaker-high")}</button>`;
+  return `${exk.slice(0, sp + 1)}<span class="ex-end">${exk.slice(sp + 1)}${say}</span>`;
+}
 function exampleOne(c, ex, exMean){
   const [exk, exm] = exMarked(c, ex, exMean);
-  return `<div class="ex"><button class="speak sm" data-say="${esc(ex)}">${ic("speaker-high")}</button><div><div class="exk" lang="${TL}">${exk}</div><div class="exm">${exm}</div></div></div>`;
+  return `<div class="ex"><div><div class="exk" lang="${TL}">${exWithSay(exk, ex)}</div><div class="exm">${exm}</div></div></div>`;
 }
 function bindSay(root){ root.querySelectorAll("[data-say]").forEach(b => b.onclick = e => { e.stopPropagation(); speak(b.dataset.say); }); }
 
@@ -5430,7 +5448,7 @@ function renderWords(){
     return `<li data-id="${c.id}">${pickSel ? `<input type="checkbox" class="wsel" aria-label="${esc(c.ko)}"${pickSel.has(c.id) ? " checked" : ""}>` : ""}
       <div class="t"><div class="wh"><button class="speak sm" data-a="say" title="${L("Nghe", "Listen")}">${ic("speaker-high")}</button><b lang="${TL}">${esc(c.ko)}</b><span class="badge ${cls}" title="${esc(s === "new" ? due : (s === "learn" ? L("Đang học", "Learning") : L("Đã thuộc", "Mastered")) + " · " + due)}">${s === "new" ? t : ""}<span class="iv">${iv}</span></span></div>
         <div>${esc(c.meaning) || "<i>no meaning</i>"}</div>${exList(c).length || EXGEN.has(c.id) ? `<div class="exs">${exList(c).map(([ex, m]) => { const [k, t] = exMarked(c, ex, m);
-          return `<div class="exl"><div class="exk" lang="${TL}">${k}</div>${m ? `<div class="exm">${t}</div>` : ""}</div>`; }).join("")}${EXGEN.has(c.id) && needEx(c) ? `<div class="exl"><span class="spinner"></span>${L("Đang viết câu ví dụ…", "Writing an example…")}</div>` : ""}</div>` : ""}</div>
+          return `<div class="exl"><div class="exk" lang="${TL}">${exWithSay(k, ex)}</div>${m ? `<div class="exm">${t}</div>` : ""}</div>`; }).join("")}${EXGEN.has(c.id) && needEx(c) ? `<div class="exl"><span class="spinner"></span>${L("Đang viết câu ví dụ…", "Writing an example…")}</div>` : ""}</div>` : ""}</div>
       ${pickSel ? "" : `<button class="icon-btn more-btn" data-a="more" title="${L("Thêm", "More")}" aria-haspopup="menu" aria-expanded="false">⋯</button>`}</li>`;
   }).join("") : `<li class="muted" style="justify-content:center">${!deck().length ? "No words yet" : today && !q ? L("Hôm nay học xong rồi 🎉", "All done for today 🎉") : "No matches"}</li>`;
   const noEx = deck().filter(c => needEx(c) && !EXGEN.has(c.id)).length;   // the ones AI is already writing don't count
@@ -5439,6 +5457,7 @@ function renderWords(){
   $$("#wordList button").forEach(b => b.onclick = e => {
     const li = b.closest("li"), id = li.dataset.id, c = S.cards.find(x => x.id === id); if (!c) return;
     if (b.dataset.a === "say") speak(c.ko);
+    else if (b.dataset.say){ e.stopPropagation(); speak(b.dataset.say); }   // an example's own 🔊
     if (b.dataset.a === "more"){ e.stopPropagation(); wordMenu(li, b, c); }
   });
   pickBar();

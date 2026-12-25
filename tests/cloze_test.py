@@ -254,19 +254,23 @@ def E(page):
     check("E: right answer: its explanation", z["whyA"] in page.inner_text("#fb") and "Chính xác" in page.inner_text("#fb"))
 
 def F(page):
-    """Both examples on the new-word card and in the result box (no key, ordinary question types)."""
-    for _ in range(6):
+    """Both examples, each with its own small 🔊 at the end, on the new-word card and in the result box (no key, ordinary question types)."""
+    intro = result = False
+    for _ in range(10):
+        if intro and result: return
         if page.query_selector("#gotIt"):
             check("F: new word: both examples", len(page.query_selector_all("#qBox .ex")) == 2 and "물이 차가워요." in page.inner_text("#qBox") and "물을 마셔요." in page.inner_text("#qBox"))
-            page.screenshot(path=f"{SP}/intro-2ex.png", full_page=True)
+            check("F: new word: a small 🔊 at the end of each sentence, none on the left", len(page.query_selector_all("#qBox .ex .ex-end .ex-say")) == 2 and not page.query_selector("#qBox .ex > .speak"))
+            page.screenshot(path=f"{SP}/intro-2ex.png", full_page=True); intro = True
             page.click("#gotIt"); page.wait_for_timeout(150); continue
         if page.query_selector("#qBox .choice"):
             page.query_selector_all("#qBox .choice")[0].click(); page.wait_for_selector("#fb .dock")
-            check("F: result box: both examples", len(page.query_selector_all("#fb .ex")) == 2)
-            page.screenshot(path=f"{SP}/result-2ex.png", full_page=True)
-            return
+            if not result:
+                check("F: result box: both examples, each with its 🔊", len(page.query_selector_all("#fb .ex")) == 2 and len(page.query_selector_all("#fb .ex .ex-say")) == 2)
+                page.screenshot(path=f"{SP}/result-2ex.png", full_page=True); result = True
+            page.click("#fb .dock .btn"); page.wait_for_timeout(150); continue
         page.wait_for_timeout(200)
-    check("F: reached a question", False)
+    check("F: saw the new-word card and a result", intro and result, str((intro, result)))
 
 def two_ex():
     d = [card(i) for i in range(len(WORDS))]
