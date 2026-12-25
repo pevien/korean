@@ -21,9 +21,9 @@ URL = f"http://127.0.0.1:{_srv.server_address[1]}/index.html"
 DATA = json.load(open(os.path.join(ROOT, "grammar-ko.json"), encoding="utf-8"))
 N = len(DATA)
 
-def page_for(b, course="ko", ui="vi", grammar=None, dark=False):
+def page_for(b, course="ko", ui="vi", grammar=None, dark=False, key=""):
     ctx = b.new_context(viewport={ "width": 390, "height": 844 }, service_workers="block", color_scheme="dark" if dark else "light")
-    st = { "cards": [], "grammar": grammar or [], "settings": { "course": course, "uiLang": ui } }
+    st = { "cards": [], "grammar": grammar or [], "settings": { "course": course, "uiLang": ui, "apiKey": key } }
     ctx.add_init_script(r"""
 if (!sessionStorage.getItem("seeded")) {
   sessionStorage.setItem("seeded", "1");
@@ -260,7 +260,53 @@ def I(b):
         p.screenshot(path=f"{SP}/detail-{n}.png", full_page=True)
         assert not errs, errs
 
-SCEN = { "A": A, "B": B, "C": C, "D": D, "E": E, "F": F, "G": G, "H": H, "I": I, "K": K, "L": L, "M": M }
+def N(b):
+    """With a Gemini key, marking a lesson learned asks for one sentence with it; AI checks it until it's right, and the sentence is added to My notes."""
+    p, errs = page_for(b, key="TEST", grammar=[{ "id": "ko-do", "lang": "ko", "learned": 0, "note": "ghi chú cũ" }, { "id": "ko-man", "lang": "ko", "learned": 1 }])
+    p.context.add_init_script(r"""
+window.__prompts = []; window.__ans = [];
+const realFetch = window.fetch;
+window.fetch = async (url, opts) => {
+  if (!String(url).includes("generativelanguage")) return realFetch(url, opts);
+  if (String(url).includes("/models?")) return new Response(JSON.stringify({ models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] }] }));
+  window.__prompts.push(JSON.parse(opts.body).contents[0].parts[0].text);
+  await new Promise(r => setTimeout(r, 100));
+  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(window.__ans.shift() || {}) }] } }] }));
+};""")
+    open_list(p)
+    learned = lambda id: any(g["id"] == id and g.get("learned") for g in saved(p)["grammar"])
+    # an already-learned lesson: unticking needs no sentence
+    p.click(row("ko-man") + " .gr-tick"); p.wait_for_timeout(200)
+    assert not learned("ko-man") and p.is_visible("#grList"), "un-marking is instant"
+    # ticking a new one opens the lesson at the sentence box instead of marking it
+    p.click(row("ko-do") + " .gr-tick"); p.wait_for_selector("#grChk")
+    assert not learned("ko-do") and not p.is_visible("#grLearn")
+    assert p.evaluate("document.activeElement.id") == "grChkIn"
+    # a sentence copied from the lesson is turned down without asking AI
+    g = next(x for x in DATA if x["id"] == "ko-do")
+    p.fill("#grChkIn", g["uses"][0]["ex"][0]["ko"]); p.click("#grChkGo"); p.wait_for_selector(".gr-fb.bad")
+    assert p.evaluate("window.__prompts.length") == 0
+    # wrong: the feedback shows, the sentence stays to fix, still not learned
+    p.evaluate("window.__ans.push({ ok: false, feedback: 'Thiếu 도 sau chủ ngữ.', meaning: '' })")
+    p.fill("#grChkIn", "저는 학생이에요"); p.click("#grChkGo"); p.wait_for_function("document.querySelector('.gr-fb')?.innerText.includes('Thiếu 도')")
+    assert not learned("ko-do") and p.input_value("#grChkIn") == "저는 학생이에요"
+    prompt = p.evaluate("window.__prompts[0]")
+    assert g["pattern"] in prompt and "저는 학생이에요" in prompt and "Vietnamese" in prompt, prompt
+    p.screenshot(path=f"{SP}/check-wrong.png", full_page=True)
+    # right (sent with Enter): learned, and the sentence is added after the old note, not over it
+    p.evaluate("window.__ans.push({ ok: true, feedback: 'Tốt!', meaning: 'Anh tôi cũng là bác sĩ.' })")
+    p.fill("#grChkIn", "우리 형도 의사예요"); p.press("#grChkIn", "Enter"); p.wait_for_selector("#grLearn")
+    rec = next(x for x in saved(p)["grammar"] if x["id"] == "ko-do")
+    assert rec["learned"] and rec["note"] == "ghi chú cũ\n우리 형도 의사예요 — Anh tôi cũng là bác sĩ.", rec
+    assert "우리 형도 의사예요" in p.input_value("#grNote") and "Bỏ" in p.inner_text("#grLearn")
+    p.screenshot(path=f"{SP}/check-right.png", full_page=True)
+    # without a key the button marks straight away, as before
+    q, errs2 = page_for(b, grammar=[])
+    open_list(q); q.click(row("ko-do") + " .gr-tick"); q.wait_for_timeout(200)
+    assert any(g["id"] == "ko-do" and g.get("learned") for g in saved(q)["grammar"]) and not q.is_visible("#grChk")
+    assert not errs and not errs2, errs + errs2
+
+SCEN = { "A": A, "B": B, "C": C, "D": D, "E": E, "F": F, "G": G, "H": H, "I": I, "K": K, "L": L, "M": M, "N": N }
 
 if __name__ == "__main__":
     pick = [a.upper() for a in sys.argv[1:]] or list(SCEN)

@@ -1,6 +1,6 @@
 # Grammar
 
-A list of Korean grammar points inside the **Speak** tab. Learners read each point, search the list and mark what they have learned. It works offline and needs no Gemini key.
+A list of Korean grammar points inside the **Speak** tab. Learners read each point, search the list and mark what they have learned. It works offline and needs no Gemini key (with one, marking a point learned also asks for a sentence; see below).
 
 ## Where it is
 
@@ -13,7 +13,7 @@ The row shows progress once the lessons have loaded, for example "12 of 36 learn
 - **Search:** matches the pattern and its forms first, then meanings, then usage text and examples, in Vietnamese, English and Korean. Vietnamese marks are optional, so `muon` finds `muốn`.
 - **Filters:** All / To learn / Learned.
 - **Level chips:** All levels / Sơ cấp 1 / Sơ cấp 2 / Trung cấp. They are built from the levels in the file, and shown only when it has two or more.
-- **The circle on a row** marks a point as learned, or undoes it.
+- **The circle on a row** marks a point as learned, or undoes it. With a Gemini key, marking opens the lesson at its sentence box instead (see "Marking learned with a key").
 
 ## A lesson
 
@@ -26,6 +26,17 @@ Each lesson shows, in the interface language:
 - vowel contraction, in lessons built on 아/어: it sits in Notes and says it isn't an irregular
 - **My notes:** a private box for how the learner understands the point, or anything that looks wrong; it saves while typing
 - a button to mark it as learned
+
+### Marking learned with a key
+
+With a Gemini key, **Mark as learned** (the button or the circle in the list) doesn't mark straight away. It opens a box: **Write a sentence with ⟨pattern⟩**, a Korean text field and **Send** (Enter sends too).
+
+- A sentence that is one of the lesson's own examples is turned down at once, without asking AI.
+- AI checks that the sentence really uses the pattern, in the right form and situation, and that the rest is correct Korean (spacing and punctuation slips don't count). Its feedback is in the UI language and gives a hint, never the corrected sentence.
+- **Wrong:** the feedback shows in red, the sentence stays in the field to fix, and the point is not marked. This repeats until it is right.
+- **Right:** the point is marked learned and the sentence, with AI's translation, is **added to the end of My notes** (`sentence — translation`), never replacing what is there.
+
+Without a key the button marks straight away, as before. Points already marked learned are not affected, and un-marking never asks for a sentence.
 
 ## Content
 
