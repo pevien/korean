@@ -10,7 +10,7 @@
 | `manifest.webmanifest` | PWA manifest: name "Grow with PV", standalone display, theme `#4f46e5`, background `#12131a` |
 | `icon-*.png`, `apple-touch-icon.png` | App icons; the 512 px icon also has a maskable version |
 
-**Deployment:** the app is plain static files on GitHub Pages at <https://pevien.github.io/korean/>, so pushing to `main` publishes it. When a change touches the app shell, bump `CACHE` in `sw.js` (currently `hangul-v101`) and `APP_V` in `index.html` to the same name: it is the version shown at the bottom of Settings, so you can tell whether a device runs the new code (`tests/consistency_test.py` checks they match). Old caches are then removed on activate.
+**Deployment:** the app is plain static files on GitHub Pages at <https://pevien.github.io/korean/>, so pushing to `main` publishes it. When a change touches the app shell, bump `CACHE` in `sw.js` (currently `hangul-v2.0`) and `APP_V` in `index.html` to the same name. The version is MAJOR.MINOR: a big change (a new section, a redesign) bumps the major and resets the minor (`v2.3` → `v3.0`); any other shell change bumps the minor (`v2.0` → `v2.1`). It is the version shown top right of Settings, so you can tell whether a device runs the new code (`tests/consistency_test.py` checks they match). Old caches are then removed on activate.
 
 ## Views and navigation
 
@@ -119,7 +119,7 @@ S
 
 | Cache | Contents |
 |---|---|
-| `hangul-v101` | The app shell |
+| `hangul-v2.0` | The app shell |
 | `hangul-notify` | The snapshot of what is due (`./__notify-state`) that the service worker reads for reminders |
 
 ## Interface language (i18n)

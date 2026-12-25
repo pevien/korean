@@ -17,7 +17,7 @@ SW = read("sw.js")
 def A():
     """docs/architecture.md names the cache sw.js actually uses (it is bumped on every shell change)."""
     cache = re.search(r'const CACHE = "([^"]+)"', SW).group(1)
-    named = set(re.findall(r"hangul-v\d+", read("docs/architecture.md")))
+    named = set(re.findall(r"hangul-v\d+(?:\.\d+)*", read("docs/architecture.md")))
     assert named == { cache }, f"sw.js uses {cache}, docs name {sorted(named)}"
 
 def E():

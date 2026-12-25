@@ -1429,7 +1429,7 @@ nav button.on[data-v]{background:#cfe6f8;color:#0f2a44;font-weight:800;box-shado
 
   <!-- SETTINGS -->
   <section id="v-set" class="hidden">
-    <div class="pg-head"><span class="h hic"><svg class="i" aria-hidden="true"><use href="#i-gear-six-fill"/></svg></span><h2>Settings</h2></div>
+    <div class="pg-head"><span class="h hic"><svg class="i" aria-hidden="true"><use href="#i-gear-six-fill"/></svg></span><h2>Settings</h2><span class="small muted" id="appVer" data-noi18n style="flex:0 0 auto"></span></div>
     <!-- one row with a plain two-way switch (not cards like the course picker, so the two aren't confused); the label stays in both languages so it can be found in either -->
     <div class="card" data-noi18n>
       <div class="row set-inline"><label class="ui-lab">Language / Ngôn ngữ</label>
@@ -1506,7 +1506,6 @@ nav button.on[data-v]{background:#cfe6f8;color:#0f2a44;font-weight:800;box-shado
       <button class="btn-danger" style="width:100%;margin-top:10px" id="resetBtn">Delete all data</button>
     </div>
     <div class="card guide" id="guideCard" data-noi18n></div>
-    <p class="small muted" id="appVer" data-noi18n style="text-align:center;margin:4px 0 12px"></p>
   </section>
 </div>
 
@@ -1578,7 +1577,7 @@ document.documentElement.lang = UI;
 const L = (v, e) => UI === "vi" ? v : e;
 // the app's version: the same name as the service worker's cache (sw.js CACHE), bumped together with it on every release —
 // shown at the bottom of Settings so you can tell whether a phone runs the new code (tests/consistency_test.py keeps the two equal)
-const APP_V = "hangul-v101";
+const APP_V = "hangul-v2.0";
 const uiLangName = () => ({ vi: "Vietnamese", en: "English" }[UI] || "English");   // unknown/unset → English
 /* ---------------- courses: the language being learned ---------------- */
 // One app, several courses (like Duolingo). Every card / passage / talk carries .lang — missing means "ko", the original
@@ -5680,7 +5679,7 @@ function editRow(li, c){
 
 /* ---------------- settings ---------------- */
 function renderSettings(){
-  $("#appVer").textContent = L("Phiên bản ", "Version ") + APP_V.replace(/^hangul-/, "");
+  $("#appVer").textContent = APP_V.replace(/^hangul-/, "");   // "v2.0", top right of the Settings title
   $("#setNew").value = S.settings.newPerDay;
   $$("[data-mode]").forEach(i => i.checked = !!S.settings.modes[i.dataset.mode]);
   $("#czNote").textContent = L("Điền vào chỗ trống cần Gemini key: AI soạn câu hỏi và giải thích.", "Fill in the blank needs a Gemini key: AI writes the questions and explanations.");
