@@ -77,6 +77,8 @@ Turn these on or off in Settings → Study. At least one must stay on.
 | `listen2ko` | 🔊 Dictation | Hear the word, type it |
 | `ko2say` | 🎙 Read aloud | See the word, say it |
 | `m2say` | 🎙 From meaning | See the meaning, say the word (has a Hint button) |
+| `cz2pick` | Fill in the blank (Choose) | See the example sentence with a blank, choose 1 of 4 (needs a Gemini key) |
+| `cz2type` | Fill in the blank (Type) | See the sentence with a blank and the word's meaning, type the word in the sentence's form (needs a Gemini key) |
 
 In non-Korean courses, "Korean" in these labels is replaced by the course name.
 
@@ -101,6 +103,23 @@ In non-Korean courses, "Korean" in these labels is replaced by the course name.
 - Japanese letters say whether to write them in Hiragana or Katakana; Korean ㅐ/ㅔ/ㅙ/ㅚ/ㅞ in dictation show their romanisation, since they sound alike.
 - **Hint** reveals the first characters and the length.
 - Using a hint removes the Easy grade for that card.
+
+### Fill in the blank
+
+The two fill-in-the-blank types (`cz2pick`, `cz2type`) test a word inside its example sentence.
+
+- **Questions written by AI, once per word** (`czPrep` → `czWrite`, 8 words per call), kept on the card as `cz` and synced with it:
+  - `a`: the answer, which is the word exactly as it stands in the sentence, ending and particle included (먹었어요, 비빔밥을). The finished sentence is therefore always grammatical.
+  - `d`: 3 wrong options. The prompt leaves their kind to the AI (the word in a wrong form, other words, or a mix) and only requires each to be clearly wrong, never another correct way to fill the blank. It is loose on purpose; tighten it once real questions show what goes wrong.
+  - `whyA` / `whyD`: why the answer fits (meaning, the form it takes and why) and why each wrong option doesn't. Always written in the app language (Vietnamese or English), never in the course language.
+  - A word with no example gets one written in the same call. An answer that is not in its sentence, or fewer than 3 options, is dropped and not asked again until reload.
+- **When they are written:** 4 s after the app opens and at the start of each round: this round's words first, then words due within 2 days and the next 10 new words (`czSoon`). A round that starts before a word's question is ready gives that word another type.
+- **Stale questions:** a changed word, example or app language makes the question stale (`czOk`); it is written again.
+- **Without a key** these types are skipped, and Settings says they need one (`#czNote`). Letters from the alphabet table never get them, and typing also needs the word's meaning.
+- **The question:** the sentence with an underlined blank, **without its translation**. Typing shows the word's meaning as its cue. Hint reveals the start of the expected form.
+- **After answering:** the blank fills with the answer (green), the translation and a 🔊 for the whole sentence appear under it, and the sentence is read aloud. The 🔊 sits at the end of the Korean sentence (glued to its last word, so a long sentence never wraps it alone) and reads that sentence; the translation is on its own line. The result box is the verdict and the explanation only: the wrong pick's reason first, then "<answer> — why it fits" (which already names the base word and its meaning). Only when AI gave no explanation for the answer does a "Correct: <form> 🔊 (<word> — <meaning>)" line stand in. Typed: there is no "You wrote" line; the typed box itself turns into what was written, with the wrong part in red.
+- **Typed answers:** the exact form is right. One of the wrong options is wrong, with its ready reason. Anything else goes to Gemini (`czJudge`), which accepts the same word in another correct form (another ending or politeness level) and explains what is wrong otherwise. "I was right" still works.
+- Test: `tests/cloze_test.py` (fake Gemini, same setup as `pick_test.py`).
 
 ### Speaking questions
 

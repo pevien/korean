@@ -675,6 +675,20 @@ body.ar-conv-on{overflow:hidden}
 .qfb .say-iss .tip{color:var(--muted);margin-top:3px}
 .qfb .ex{margin-top:12px;padding:12px 0 0;background:none;border-radius:0;border-top:1px solid var(--line)}   /* the example sits inside the result box, split off by a hairline */
 .qfb .ex .exk,.qfb .ex .exm{font-size:15px}   /* same size as the feedback lines above it; the new-word card keeps 16px */
+/* fill in the blank: the sentence big and centred, the blank an underline; after the answer the blank holds it, coloured */
+.cz-s{font-size:22px;line-height:1.6;text-align:center;margin:6px 0 0}
+.cz-gap{display:inline-block;min-width:4em;height:1.1em;vertical-align:-.15em;border-bottom:2px solid var(--accent);margin:0 2px}
+b.cz-gap{height:auto;min-width:0;vertical-align:baseline;border:0;font-weight:700;padding:0 2px;border-radius:6px}
+b.cz-gap{color:var(--ok);background:var(--ok-soft)}
+.cz-mean{margin-top:4px;color:var(--muted);font-size:16px;text-align:center}
+.cz-end{white-space:nowrap}
+.cz-s .cz-say{display:inline-flex;width:34px;height:34px;font-size:15px;vertical-align:middle;margin:-4px 0 0 4px}
+.cz-cue{text-align:center;margin:6px 0 0} .cz-cue b{color:var(--text)}
+.cz-wait{text-align:center;margin-top:14px}
+.cz-typed{font-size:18px;padding:12px;text-align:left;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg)} .cz-typed .wrong{color:var(--bad)}
+.qfb .fb-ans .fb-base,.qfb .fb-ans .fb-base span{color:var(--muted);font-weight:400}
+.qfb .cz-why{margin-top:6px;font-size:16px;line-height:1.45}   /* the main thing to read here: same size as the translation above (.cz-mean) and the verdict */
+.qfb .cz-why p:first-child{margin-top:0} .qfb .cz-why p{margin:6px 0 0} .qfb .cz-why b{color:var(--text)} .qfb .cz-why b.wrong{color:var(--bad)} .qfb .cz-why b.right{color:var(--ok)}
 /* study hint ("Starts with: 밥 · 1 characters"): green text right by the Hint button, hidden until the first tap */
 .hint-box{display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%;margin:12px auto 0;color:var(--ok);font-size:15px}   /* green, like the reader's "Tap 🎙 …" hint */
 .hint-box:has(#hintTxt:empty){display:none}
@@ -1303,13 +1317,16 @@ body.tu-on .toast{z-index:36}
       <div class="qrow"><span class="qlab">Choose</span><div class="qchips">
         <label class="qt"><input type="checkbox" data-mode="ko2m">Korean → meaning</label>
         <label class="qt"><input type="checkbox" data-mode="listen2m"><svg class="i" aria-hidden="true"><use href="#i-speaker-high"/></svg> → meaning</label>
-        <label class="qt"><input type="checkbox" data-mode="listen2kc"><svg class="i" aria-hidden="true"><use href="#i-speaker-high"/></svg> → Korean word</label></div></div>
+        <label class="qt"><input type="checkbox" data-mode="listen2kc"><svg class="i" aria-hidden="true"><use href="#i-speaker-high"/></svg> → Korean word</label>
+        <label class="qt"><input type="checkbox" data-mode="cz2pick">Fill in the blank</label></div></div>
       <div class="qrow"><span class="qlab">Type</span><div class="qchips">
         <label class="qt"><input type="checkbox" data-mode="m2ko">Meaning → Korean</label>
-        <label class="qt"><input type="checkbox" data-mode="listen2ko"><svg class="i" aria-hidden="true"><use href="#i-speaker-high"/></svg> Dictation</label></div></div>
+        <label class="qt"><input type="checkbox" data-mode="listen2ko"><svg class="i" aria-hidden="true"><use href="#i-speaker-high"/></svg> Dictation</label>
+        <label class="qt"><input type="checkbox" data-mode="cz2type">Fill in the blank</label></div></div>
       <div class="qrow"><span class="qlab">Speak</span><div class="qchips">
         <label class="qt"><input type="checkbox" data-mode="ko2say"><svg class="i" aria-hidden="true"><use href="#i-microphone"/></svg> Read aloud</label>
         <label class="qt"><input type="checkbox" data-mode="m2say"><svg class="i" aria-hidden="true"><use href="#i-microphone"/></svg> From meaning</label></div></div>
+      <p class="small muted hidden" id="czNote" data-noi18n style="margin:8px 0 0"></p>
       <div id="notifyCard" data-noi18n style="margin-top:16px"></div>
     </div>
     <div class="card">
@@ -1698,7 +1715,7 @@ const VI = {
 "A day at school":"Một ngày ở trường","A short story about a cat":"Chuyện ngắn về con mèo","Absolute beginner":"Mới bắt đầu",
 "Accuracy":"Chính xác","Already added":"Đã thêm","Already in your list":"Đã có trong danh sách","Answer looks incomplete":"Câu trả lời chưa đủ",
 "Asking for directions":"Hỏi đường","At a café":"Ở quán cà phê","At the doctor":"Đi khám bệnh","Beginner (TOPIK 1)":"Sơ cấp 1 (TOPIK 1)",
-"Body & health":"Cơ thể & sức khoẻ","Can't access microphone":"Không dùng được micro","Choose the meaning":"Chọn nghĩa",
+"Body & health":"Cơ thể & sức khoẻ","Can't access microphone":"Không dùng được micro","Choose the meaning":"Chọn nghĩa","Fill in the blank":"Điền vào chỗ trống","Fill in the blank · type it":"Điền vào chỗ trống · gõ từ",
 "Could not load OCR (are you online?)":"Không tải được bộ đọc ảnh (có mạng không?)","Couldn't load Google sign-in (offline?)":"Không tải được đăng nhập Google (mất mạng?)",
 "Daily routine":"Sinh hoạt hằng ngày","Delete":"Xoá","Drive permission wasn't granted":"Chưa cấp quyền Drive","Easy":"Dễ","Edit":"Sửa","Back":"Quay lại",
 "Elementary (TOPIK 2)":"Sơ cấp 2 (TOPIK 2)","Empty answer from AI":"AI không trả lời","Example sentence":"Câu ví dụ","Example translation":"Dịch câu ví dụ",
@@ -1899,7 +1916,7 @@ new MutationObserver(ms => ms.forEach(m => m.type === "childList" ? (fitLater(m.
 /* ---------------- state ---------------- */
 const defaults = () => ({
   cards: [],
-  settings: { newPerDay: 10, modes: { ko2m:true, listen2m:true, listen2kc:true, m2ko:true, listen2ko:true, ko2say:true, m2say:true }, rate:0.85, voice:"", lang:"en",
+  settings: { newPerDay: 10, modes: { ko2m:true, listen2m:true, listen2kc:true, m2ko:true, listen2ko:true, ko2say:true, m2say:true, cz2pick:true, cz2type:true }, rate:0.85, voice:"", lang:"en",
     apiKey:"", model:"", level:"b1", uiLang:"vi" },
   passages: [],
   lives: [],   // saved ARMY live transcripts
@@ -2941,6 +2958,99 @@ Return JSON exactly like: {"items":[{"ko":"<the word exactly as given>","ex":"<$
   } finally { if (cards.filter(c => EXGEN.delete(c.id)).length) renderWordsSoft(); }   // failed or cancelled: the spinners go too
 }
 
+/* ---- fill in the blank (cz2pick / cz2type): AI writes each word's question once and it's kept on the card (c.cz) ----
+   The answer is the word exactly as it stands in its example sentence, ending and particle included (먹었어요, 비빔밥을), so the
+   finished sentence is always grammatical. The wrong options are left to the AI (the word in a wrong form, other words, a mix),
+   only required to be clearly wrong — loosely asked on purpose, to be tightened once real questions show what goes wrong.
+   The explanations are written in the app's language (UI), never in the course language. A changed word, example or app
+   language makes the question stale (czOk) and it's written again. */
+const CLOZE_MODES = ["cz2pick", "cz2type"];
+const CZGEN = new Set(), CZBAD = new Set();   // being written now / AI gave nothing usable this visit (not asked again until reload)
+const uiName = () => UI === "vi" ? "Vietnamese" : "English";
+function czOk(c){
+  const z = c.cz;
+  return !!(z && z.ui === UI && z.ko === c.ko && z.ex && z.ex === c.ex && z.a && z.ex.includes(z.a) && arrOf(z.d).length === 3);
+}
+// the sentence with its blank; once answered (filled) the blank holds the answer, in green
+// end: HTML glued to the sentence's last word (the 🔊), so a long sentence never wraps it onto a line of its own
+function czSentence(z, filled, end = ""){
+  const i = z.ex.indexOf(z.a), e = i + z.a.length;
+  const gap = filled ? `<b class="cz-gap">${esc(z.a)}</b>` : `<span class="cz-gap" aria-label="blank"></span>`;
+  const part = (from, to) => from <= i && e <= to ? esc(z.ex.slice(from, i)) + gap + esc(z.ex.slice(e, to)) : esc(z.ex.slice(from, to));
+  if (!end) return part(0, z.ex.length);
+  const sp = z.ex.lastIndexOf(" "), k = sp >= e ? sp + 1 : Math.min(i, sp + 1);   // the last word — or from the blank on, when the blank is in it
+  return part(0, k) + `<span class="cz-end">${part(k, z.ex.length)}${end}</span>`;
+}
+// words coming up soon (due within 2 days, the next new words): written ahead, so the next round has its questions ready
+const czSoon = () => deck().filter(c => c.last && c.due <= Date.now() + 2*DAY).sort((a, b) => a.due - b.due).concat(newPick(10));
+async function czPrep(cards){
+  if (!hasKey() || !CLOZE_MODES.some(m => S.settings.modes[m])) return;
+  const todo = cards.filter((c, i, a) => a.indexOf(c) === i && !isLetter(c) && c.ko && !czOk(c) && !CZGEN.has(c.id) && !CZBAD.has(c.id));
+  todo.forEach(c => CZGEN.add(c.id));   // claimed up front: a second call meanwhile (app start + a session) doesn't write them twice
+  try {
+    for (let i = 0; i < todo.length; i += 8){
+      const batch = todo.slice(i, i + 8);
+      try { await czWrite(batch); }
+      catch(e){ batch.forEach(c => CZBAD.add(c.id)); if (e.status === 429 || e.status === 400 || e.status === 403) return; }   // out of requests / key problem: stop for now
+      finally { batch.forEach(c => CZGEN.delete(c.id)); }
+    }
+  } finally { todo.forEach(c => CZGEN.delete(c.id)); }
+}
+async function czWrite(batch){
+  const lang = CO.en, ui = uiName();
+  // wrong options come from the learner's own words first, so a question also reviews other words
+  const pool = shuffle(deck().filter(x => !isLetter(x) && x.ko && !batch.includes(x))).slice(0, 60).map(x => x.meaning ? `${x.ko} (${x.meaning})` : x.ko);
+  const ko = isKo ? `
+Korean example: target 먹다 in "어제 친구랑 비빔밥을 먹었어요." → "a":"먹었어요"; wrong options could be e.g. "먹어요" (present, but 어제 needs past), "마셨어요" (you don't drink bibimbap), "먹다".` : "";
+  const prompt = `You are a ${lang} teacher writing fill-in-the-blank vocabulary questions for a ${levelDesc(curLevel())} learner.
+For each item below (target word, its meaning, maybe an example sentence):
+- "ex": if an example is given, copy it EXACTLY, unchanged. If not, write one short, natural ${lang} sentence that uses the target word in the given sense, and give its ${langName()} translation as "exMean".
+- "a": the target word exactly as it is written in "ex" — the whole word between spaces/punctuation, with its conjugated ending and any attached particle. It must be an exact substring of "ex".
+- "d": exactly 3 WRONG options — your choice: the target word in a wrong form, other words, or a mix (words from the learner's list below are welcome). Each must be clearly wrong in this blank, never another correct way to fill it: only "a" is right. All different.
+- "whyA": in ${ui}: what the target word means, which form it takes in this sentence (base form + ending/particle and what that ending does, e.g. why past tense here), and why it fits. 1–2 short sentences.
+- "whyD": in ${ui}, one per wrong option, in the same order as "d": why it's wrong here. One short sentence each.
+Write whyA and whyD ONLY in ${ui}; ${lang} appears only when quoting a word or ending.${ko}
+Learner's words: ${JSON.stringify(pool)}
+Items: ${JSON.stringify(batch.map((c, i) => ({ id: i + 1, word: c.ko, meaning: c.meaning || "", example: c.ex || "" })))}
+Return JSON exactly like: {"items":[{"id":1,"ex":"","exMean":"","a":"","d":["","",""],"whyA":"","whyD":["","",""]}]}`;
+  const j = extractJSON(await gemini(prompt, null, { temperature: 0.4 }));
+  const items = arrOf(j.items);
+  let n = 0;
+  batch.forEach((c, i) => {
+    const it = items.find(x => +x.id === i + 1);
+    const ex = c.ex || String(it && it.ex || "").trim(), a = String(it && it.a || "").trim();
+    const d = [...new Set(arrOf(it && it.d).map(x => String(x).trim().replace(/\s*\(.*\)$/, "")).filter(x => x && norm(x) !== norm(a)))];
+    if (!it || !ex || !a || !ex.includes(a) || d.length < 3){ CZBAD.add(c.id); return; }
+    if (!c.ex){ c.ex = ex; c.exMean = String(it.exMean || "").trim(); }
+    const whyD = arrOf(it.whyD).map(x => String(x).trim());
+    c.cz = { ko: c.ko, ex, a, d: d.slice(0, 3), whyA: String(it.whyA || "").trim(), whyD: d.slice(0, 3).map((_, k) => whyD[k] || ""), ui: UI };
+    n++;
+  });
+  if (n) save();
+}
+// typed answer that isn't the expected form: Gemini decides whether it's still right (the same word, another correct ending) and says why
+async function czJudge(c, typed){
+  const z = c.cz, blank = z.ex.replace(z.a, "___");
+  const prompt = `A ${CO.en} learner is doing a fill-in-the-blank vocabulary exercise.
+Sentence: "${blank}"
+Target word: "${c.ko}"${c.meaning ? ` (${c.meaning})` : ""}. Expected answer: "${z.a}".
+The learner typed: "${typed}".
+"ok": true only if what they typed is the target word itself (not another word or a synonym), spelled correctly, in a form that is grammatical and natural in this blank (another correct ending or politeness level is fine; spelling mistakes are not).
+"why": 1–2 short sentences in ${uiName()} (${CO.en} only when quoting a word or ending): why it is right, or exactly what is wrong (another word, wrong tense or ending, spelling, missing or wrong particle…) and what the correct form is.
+Return JSON exactly like: {"ok":false,"why":""}`;
+  const j = extractJSON(await gemini(prompt, null, { thinking: "low", temperature: 0.2, timeout: 25000 }));
+  return { ok: j.ok === true, why: String(j.why || "").trim() };
+}
+// the explanation under the verdict: the wrong pick first (or what Gemini said about what they typed), then why the answer fits
+function czWhy(item, ok, judged){
+  const z = item.card.cz, rows = [];
+  // what they typed leads Gemini's verdict on it, red or green, like a picked option
+  if (judged) rows.push(`<p>${item.typed ? `<b class="${ok ? "right" : "wrong"}" lang="${TL}">${esc(item.typed)}</b> — ` : ""}${esc(judged)}</p>`);
+  else if (!ok && item.pickD != null && z.whyD[item.pickD]) rows.push(`<p><b class="wrong" lang="${TL}">${esc(z.d[item.pickD])}</b> — ${esc(z.whyD[item.pickD])}</p>`);
+  if (z.whyA) rows.push(`<p><b class="right" lang="${TL}">${esc(z.a)}</b> — ${esc(z.whyA)}</p>`);
+  return rows.length ? `<div class="cz-why" data-noi18n>${rows.join("")}</div>` : "";
+}
+
 /* ---------------- free translation (Google, then MyMemory; no key) ---------------- */
 // meanings are English/Vietnamese, so anything with Hangul, kana, Han or Thai characters is a bad result
 // (MyMemory's translation memory returns things like 사과 → 사과 or 오렌지 → 橘子) — and so is the word coming back untranslated
@@ -3250,6 +3360,7 @@ function startSession(practice, only, auto, picked){
   }
   if (!queue.length){ toast("Nothing to study"); return; }
   session = { queue, practice, picked, done:0, total:queue.length, correct:0, answered:0, missed:new Set(), streak0:streakNow() };
+  czPrep(queue.map(it => it.card).concat(czSoon())).catch(() => {});   // fill-in-the-blank questions get written meanwhile (this round first, then the next ones); a card without one just gets another type
   $("#studyHome").classList.add("hidden"); $("#studySession").classList.remove("hidden");
   document.body.classList.add("in-session");
   document.body.classList.toggle("auto-session", !!auto);
@@ -3346,7 +3457,8 @@ function pickMode(c, noSpeak){
   const meanings = new Set(deck().filter(x => x.id !== c.id && x.meaning && x.meaning !== c.meaning).map(x => x.meaning));
   if (meanings.size < 3 || !c.meaning) modes = modes.filter(m => m !== "ko2m" && m !== "listen2m");
   if (modes.includes("listen2kc") && soundAlikes(c, 3).length < 3) modes = modes.filter(m => m !== "listen2kc");
-  if (!c.meaning) modes = modes.filter(m => m !== "m2ko" && m !== "m2say");
+  if (!c.meaning) modes = modes.filter(m => m !== "m2ko" && m !== "m2say" && m !== "cz2type");   // typing the blank needs the meaning as its cue
+  if (!czOk(c)) modes = modes.filter(m => !CLOZE_MODES.includes(m));   // no question written for it (yet): AI writes it in the background
   if (!modes.length) modes = ["listen2ko"];
   return modes[Math.floor(Math.random()*modes.length)];
 }
@@ -3360,8 +3472,12 @@ function letterHint(c, mode){
 }
 function renderQuiz(item){
   const c = item.card, mode = item.mode || (item.mode = pickMode(c));
-  const titles = { ko2m:"Choose the meaning", listen2m:"Listen · choose the meaning", listen2kc:"Listen · choose what you hear", m2ko:`Type it in ${CO.en}`, listen2ko:"Listen · type what you hear", ko2say:"Read it aloud", m2say:`Say it in ${CO.en}` };
+  const titles = { ko2m:"Choose the meaning", listen2m:"Listen · choose the meaning", listen2kc:"Listen · choose what you hear", m2ko:`Type it in ${CO.en}`, listen2ko:"Listen · type what you hear", ko2say:"Read it aloud", m2say:`Say it in ${CO.en}`, cz2pick:"Fill in the blank", cz2type:"Fill in the blank · type it" };
+  const z = CLOZE_MODES.includes(mode) && c.cz;
+  item.want = mode === "cz2type" ? z.a : "";   // what the typed answer is checked against
   let prompt = "";
+  // the sentence with its blank, no translation: that only shows after the answer. Typing gets the word's meaning as its cue
+  if (z) prompt = `<div class="cz-s" lang="${TL}">${czSentence(z)}</div>` + (mode === "cz2type" ? `<p class="small muted cz-cue" data-noi18n>${L("Nghĩa của từ", "Meaning")}: <b>${esc(c.meaning)}</b></p>` : "");
   if (mode === "ko2m" || mode === "ko2say") prompt = `<div class="ko-line"><div><div class="ko" lang="${TL}">${esc(c.ko)}</div><button class="speak sm" id="qSpeak" title="Listen" aria-label="Listen">${ic("speaker-high")}</button></div></div>`;
   if (mode === "listen2m" || mode === "listen2ko" || mode === "listen2kc") prompt = `<button class="speak big" id="qSpeak">${ic("speaker-high")}</button><p class="small muted" style="margin:0">Tap to replay</p>`;
   if (mode === "m2ko" || mode === "m2say") prompt = `<div class="mean" style="font-size:28px">${esc(c.meaning)}</div>`;
@@ -3375,6 +3491,11 @@ function renderQuiz(item){
     const opts = shuffle([c, ...others]);
     item.opts = opts;
     answer = `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-i="${i}"><span class="k">${i+1}</span><span>${esc(o.meaning)}</span></button>`).join("")}</div>`;
+  } else if (mode === "cz2pick"){
+    // the right form (as the card, so answerChoice knows it) among wrong forms and other words; k: which wrong one, for its explanation
+    const opts = shuffle([{ id: c.id, ko: z.a }, ...z.d.map((ko, k) => ({ id: "czd" + k, ko, k }))]);
+    item.opts = opts;
+    answer = `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-i="${i}"><span class="k">${i+1}</span><span lang="${TL}" style="font-size:20px">${esc(o.ko)}</span></button>`).join("")}</div>`;
   } else if (mode === "listen2kc"){
     const opts = shuffle([c, ...soundAlikes(c, 3)]);
     item.opts = opts;
@@ -3421,8 +3542,8 @@ function renderQuiz(item){
     setTimeout(()=>inp.focus(), 50);
     inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); answerTyped(item); } };
     $("#checkBtn").onclick = () => answerTyped(item);
-    let h = 0;
-    $("#hintBtn").onclick = () => { h = Math.min(h+1, [...c.ko].length); item.hinted = true; $("#hintTxt").textContent = isLetter(c) ? L("Có trong: ", "As in: ") + c.ex : "Starts with: " + [...c.ko].slice(0,h).join("") + " · " + [...c.ko].length + " characters"; };
+    let h = 0; const want = [...(item.want || c.ko)];
+    $("#hintBtn").onclick = () => { h = Math.min(h+1, want.length); item.hinted = true; $("#hintTxt").textContent = isLetter(c) ? L("Có trong: ", "As in: ") + c.ex : "Starts with: " + want.slice(0,h).join("") + " · " + want.length + " characters"; };
   }
 }
 /* ---- sound-alike distractors for "listen → choose the Korean word" ----
@@ -3494,6 +3615,7 @@ function soundAlikes(c, n){
 function answerChoice(item, i){
   if (item.answered) return; item.answered = true;
   const ok = item.opts[i].id === item.card.id;
+  item.pickD = item.opts[i].k;
   $$("#qBox .choice").forEach((b, j) => { b.disabled = true; if (item.opts[j].id === item.card.id) b.classList.add("ok"); else if (j === i) b.classList.add("bad"); });
   finish(item, ok);
 }
@@ -3502,10 +3624,22 @@ function answerTyped(item){
   const v = $("#typeIn").value;
   if (!v.trim()) { $("#typeIn").focus(); return; }
   item.answered = true;
-  const ok = norm(v) === norm(item.card.ko) || (isLetter(item.card) && item.card.ko.split(" ").some(p => norm(p) === norm(v)));   // "A a": a or A will do
+  const ok = item.want ? norm(v) === norm(item.want) : norm(v) === norm(item.card.ko) || (isLetter(item.card) && item.card.ko.split(" ").some(p => norm(p) === norm(v)));   // "A a": a or A will do
   $("#typeIn").disabled = true;
   $("#typeCtl").classList.add("hidden"); $("#typeHint").classList.add("hidden");   // answered → the feedback + grade buttons take over, like the speaking dock
+  if (!ok && item.mode === "cz2type") return czTyped(item, v);
   finish(item, ok, v);
+}
+// fill in the blank, typed and not the expected form: one of the wrong options has its explanation ready; anything else
+// (another ending, a typo, another word) Gemini checks — a different but correct form counts as right
+async function czTyped(item, v){
+  const c = item.card, k = c.cz.d.findIndex(x => norm(x) === norm(v));
+  if (k >= 0 || !hasKey()){ item.pickD = k >= 0 ? k : null; return finish(item, false, v); }
+  $("#fb").innerHTML = `<p class="small muted cz-wait"><span class="spinner"></span>${L("Đang kiểm tra câu trả lời…", "Checking your answer…")}</p>`;
+  let r = null; item.typed = v;
+  try { r = await czJudge(c, v); } catch(e){}
+  if (!session || session.queue[0] !== item) return;   // ended or moved on meanwhile
+  finish(item, !!(r && r.ok), v, czWhy(item, !!(r && r.ok), r && r.why));
 }
 // what they said / typed, with the syllables that aren't in the answer in red (longest common subsequence, syllable by syllable)
 // …plus, for an AI speaking check, the parts its pronunciation issues name, numbered like the list below
@@ -3536,7 +3670,7 @@ function fbNotes(item, notes, heard){
   if (heard && /<b>\d+\/100<\/b>/.test(n)) { n = n.replace("</div>", "</div>" + line + (!item.ok && ans ? ans : "")); if (!item.ok) ans = ""; heard = ""; }
   return `<div class="fb-notes">${heard ? line : ""}${ans}${n}</div>`;
 }
-const heardHTML = (item, text) => `<span data-noi18n>${item.spoken ? L("App nghe được", "We heard") : L("Bạn gõ", "You wrote")}: <span lang="${TL}">${markWrong(text, item.card.ko, item.spoken && item.issues || [])}</span></span>`;
+const heardHTML = (item, text) => `<span data-noi18n>${item.spoken ? L("App nghe được", "We heard") : L("Bạn gõ", "You wrote")}: <span lang="${TL}">${markWrong(text, item.want || item.card.ko, item.spoken && item.issues || [])}</span></span>`;
 // spoken with an AI score: under SAY_PASS counts as not known yet (see sayRecorded); a pass gets a title that says how well
 const SAY_PASS = 70;
 const sayTitle = (ok, sc) => !ok ? ["bad", "❌ " + L("Chưa đúng", "Incorrect")] : sc == null ? ["ok", "✅ " + L("Chính xác!", "Correct!")]
@@ -3553,8 +3687,27 @@ function finish(item, ok, typed, extra){
   const pron = item.pron ? `<span class="pron" lang="${TL}">${esc(item.pron)}</span>` : "";
   if (top && (c.meaning || pron)) top.insertAdjacentHTML("afterend", `<div class="ko-mean">${pron}${pron && c.meaning ? " · " : ""}${esc(c.meaning || "")}</div>`);
   // word — meaning, same small size as the score line ("Từ đúng:" in front when the answer was wrong)
-  const reveal = top ? "" : `<div class="small fb-ans" data-noi18n>${ok ? "" : L("Từ đúng", "Correct") + ": "}<span lang="${TL}">${esc(c.ko)}</span>${pron ? " " + pron : ""} <button class="speak sm fb-say" title="${L("Nghe phát âm mẫu", "Listen")}" aria-label="${L("Nghe phát âm mẫu", "Listen")}">${ic("speaker-high")}</button> — ${esc(c.meaning)}</div>`;
-  const exBlock = exampleHTML(c);
+  // fill in the blank: the answer is already in the sentence (green) and the explanation starts with it ("먹었어요 — 먹다 (ăn) + 었어요…"),
+  // so no answer line — only when AI gave no explanation for it: "Correct: 먹었어요 🔊 (먹다 — ăn)"
+  const czA = CLOZE_MODES.includes(item.mode) && c.cz ? c.cz.a : "";
+  const say = `<button class="speak sm fb-say" title="${L("Nghe phát âm mẫu", "Listen")}" aria-label="${L("Nghe phát âm mẫu", "Listen")}">${ic("speaker-high")}</button>`;
+  const reveal = top || (czA && c.cz.whyA) ? "" : czA
+    ? `<div class="small fb-ans" data-noi18n>${L("Từ đúng", "Correct") + ": "}<span lang="${TL}">${esc(czA)}</span> ${say} <span class="fb-base">(<span lang="${TL}">${esc(c.ko)}</span>${c.meaning ? " — " + esc(c.meaning) : ""})</span></div>`
+    : `<div class="small fb-ans" data-noi18n>${ok ? "" : L("Từ đúng", "Correct") + ": "}<span lang="${TL}">${esc(c.ko)}</span>${pron ? " " + pron : ""} ${say} — ${esc(c.meaning)}</div>`;
+  // fill in the blank: the answer goes into the blank and the translation shows under the sentence (it stayed hidden until now),
+  // so the example isn't repeated in the box; the box gets why the answer fits (and why the pick didn't)
+  const z = CLOZE_MODES.includes(item.mode) && c.cz;
+  if (z){
+    const s = $("#qBox .cz-s");
+    // 🔊 at the end of the Korean sentence (it reads that sentence), the translation on its own line under it
+    if (s){ s.innerHTML = czSentence(z, true, `<button class="speak sm cz-say" data-say="${esc(z.ex)}" title="${L("Nghe cả câu", "Listen to the sentence")}" aria-label="${L("Nghe cả câu", "Listen to the sentence")}">${ic("speaker-high")}</button>`);
+      if (c.exMean) s.insertAdjacentHTML("afterend", `<div class="cz-mean">${esc(c.exMean)}</div>`); bindSay(s); }
+    const cue = $("#qBox .cz-cue"); if (cue) cue.remove();   // the meaning is in the answer line now
+    // typed: the box itself shows what they wrote, the wrong part in red (instead of a "You wrote" line under it)
+    const inp = $("#typeIn"); if (inp && typed) inp.outerHTML = `<div id="typeIn" class="cz-typed" lang="${TL}">${ok ? esc(typed) : markWrong(typed, z.a)}</div>`;   // right in another form (학교로 for 학교에): nothing red
+    if (extra == null) extra = czWhy(item, ok);
+  }
+  const exBlock = z ? "" : exampleHTML(c);
   // one box: verdict, word + meaning, score notes, then the example. Multiple choice skips the word + meaning — the highlighted options already show it
   // "play my recording" rides on the verdict line (top right) instead of taking a row of its own
   const mine = ((extra || "").match(/<button[^>]*id="sayMine"[\s\S]*?<\/button>/) || [""])[0], notes = (extra || "").replace(mine, "");
@@ -3576,15 +3729,15 @@ function finish(item, ok, typed, extra){
       }).join("") + `</div></div>`;
     } else html += `<div class="dock">${again}<button class="btn" id="contBtn">Continue</button></div>`;
   } else {
-    html = box("bad", item.spoken ? sayTitle(false)[1] : "❌ Incorrect", typed ? heardHTML(item, typed) : "") + `
+    html = box("bad", item.spoken ? sayTitle(false)[1] : "❌ Incorrect", typed && !czA ? heardHTML(item, typed) : "") + `
       <div class="dock">${again}<div class="row">${typed || item.spoken ? `<button class="btn-ghost" id="typoBtn" style="flex:0 0 auto;white-space:nowrap">I was right</button>` : ""}<button class="btn" id="contBtn" style="flex:2 1 auto;white-space:nowrap">Continue</button></div></div>`;
   }
   $("#fb").innerHTML = html;
   bindSay($("#fb"));
-  speak(c.ko);
+  speak(z ? z.ex : c.ko);   // fill in the blank: hear the whole sentence, now complete
   $$("#fb .grades button").forEach(b => b.onclick = () => done(item, +b.dataset.q));
   // 🔊 next to the revealed word — delegated, since saying it again re-renders the notes (and the reveal with them)
-  $("#fb").onclick = e => { if (e.target.closest(".fb-say")) speak(c.ko); };
+  $("#fb").onclick = e => { if (e.target.closest(".fb-say")) speak(czA || c.ko); };
   const cb = $("#contBtn"); if (cb) cb.onclick = () => done(item, ok ? 4 : 1);
   const tb = $("#typoBtn"); if (tb) tb.onclick = () => { session.correct++; if (!item.failed) session.missed.delete(c.id); done(item, 3); };
 }
@@ -5319,6 +5472,8 @@ function editRow(li, c){
 function renderSettings(){
   $("#setNew").value = S.settings.newPerDay;
   $$("[data-mode]").forEach(i => i.checked = !!S.settings.modes[i.dataset.mode]);
+  $("#czNote").textContent = L("Điền vào chỗ trống cần Gemini key: AI soạn câu hỏi và giải thích.", "Fill in the blank needs a Gemini key: AI writes the questions and explanations.");
+  $("#czNote").classList.toggle("hidden", hasKey() || !CLOZE_MODES.some(m => S.settings.modes[m]));
   $("#setRate").value = S.settings.rate; $("#rateVal").textContent = S.settings.rate + "×";
   $$("#ratePresets button").forEach(b => b.classList.toggle("on", Math.abs(+b.dataset.r - S.settings.rate) < 0.01));
   showSecret($("#setKey"), S.settings.apiKey); keyDelBtn(); fillModelSelect($("#setModel")); $("#setModelHint").innerHTML = MODEL_HINT(); if (hasKey() && (!keyOk() || !MODELS.length)) keyLoad();
@@ -8403,6 +8558,7 @@ function arStop(){
 
 /* ---------------- init ---------------- */
 load();
+setTimeout(() => czPrep(czSoon()).catch(() => {}), 4000);   // fill-in-the-blank questions for the next rounds, once the app has settled
 if (CUR === "ko" && (S.grammar || []).some(x => x.learned)) grLoad();   // the tutor names what was learned, wherever it is opened
 /* ---------------- AI tutor: a floating chat to ask anything while studying — type, record or send a photo (needs a Gemini key) ---------------- */
 const TU = { msgs: [], busy: false, err: "", att: null, rec: null, chunks: [], t0: 0, gen: 0, idol: null };
