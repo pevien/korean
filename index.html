@@ -685,7 +685,6 @@ b.cz-gap{color:var(--ok);background:var(--ok-soft)}
 .cz-s .cz-say{display:inline-flex;width:34px;height:34px;font-size:15px;vertical-align:middle;margin:-4px 0 0 4px}
 .cz-cue{text-align:center;margin:6px 0 0} .cz-cue b{color:var(--text)}
 .cz-wait{text-align:center;margin-top:14px}
-.cz-hint-row{margin-top:10px;justify-content:center} .cz-hint-row .btn-ghost{flex:0 1 auto;padding-left:24px;padding-right:24px}
 .cz-typed{font-size:18px;padding:12px;text-align:left;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg)} .cz-typed .wrong{color:var(--bad)}
 .qfb .fb-ans .fb-base,.qfb .fb-ans .fb-base span{color:var(--muted);font-weight:400}
 .qfb .cz-why{margin-top:6px;font-size:16px;line-height:1.45}   /* the main thing to read here: same size as the translation above (.cz-mean) and the verdict */
@@ -3532,7 +3531,10 @@ function renderQuiz(item){
   item.want = mode === "cz2type" ? z.a : "";   // what the typed answer is checked against
   let prompt = "";
   // the sentence with its blank, no translation: that only shows after the answer. Typing gets the word's meaning as its cue
-  if (z) prompt = `<div class="cz-s" lang="${TL}">${czSentence(z)}</div>` + (mode === "cz2type" ? `<p class="small muted cz-cue" data-noi18n>${L("Nghĩa của từ", "Meaning")}: <b>${esc(c.meaning)}</b></p>` : "");
+  // the sentence with its blank and its translation under it: without the meaning of the sentence, close words could both fit.
+  // Typing: the translation carries the word's meaning; with no translation, the meaning itself is the cue
+  if (z) prompt = `<div class="cz-s" lang="${TL}">${czSentence(z)}</div>` + (czMean(c, z) ? `<div class="cz-mean">${esc(czMean(c, z))}</div>`
+    : mode === "cz2type" ? `<p class="small muted cz-cue" data-noi18n>${L("Nghĩa của từ", "Meaning")}: <b>${esc(c.meaning)}</b></p>` : "");
   if (mode === "ko2m" || mode === "ko2say") prompt = `<div class="ko-line"><div><div class="ko" lang="${TL}">${esc(c.ko)}</div><button class="speak sm" id="qSpeak" title="Listen" aria-label="Listen">${ic("speaker-high")}</button></div></div>`;
   if (mode === "listen2m" || mode === "listen2ko" || mode === "listen2kc") prompt = `<button class="speak big" id="qSpeak">${ic("speaker-high")}</button><p class="small muted" style="margin:0">Tap to replay</p>`;
   if (mode === "m2ko" || mode === "m2say") prompt = `<div class="mean" style="font-size:28px">${esc(c.meaning)}</div>`;
@@ -3550,8 +3552,7 @@ function renderQuiz(item){
     // the right form (as the card, so answerChoice knows it) among wrong forms and other words; k: which wrong one, for its explanation
     const opts = shuffle([{ id: c.id, ko: z.a }, ...z.d.map((ko, k) => ({ id: "czd" + k, ko, k }))]);
     item.opts = opts;
-    answer = `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-i="${i}"><span class="k">${i+1}</span><span lang="${TL}" style="font-size:20px">${esc(o.ko)}</span></button>`).join("")}</div>`
-      + (czMean(c, z) ? `<div class="row cz-hint-row"><button class="btn-ghost" id="czHint">Hint</button></div>` : "");
+    answer = `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-i="${i}"><span class="k">${i+1}</span><span lang="${TL}" style="font-size:20px">${esc(o.ko)}</span></button>`).join("")}</div>`;
   } else if (mode === "listen2kc"){
     const opts = shuffle([c, ...soundAlikes(c, 3)]);
     item.opts = opts;
@@ -3574,9 +3575,6 @@ function renderQuiz(item){
   if (mode === "listen2m" || mode === "listen2ko" || mode === "listen2kc" || mode === "ko2m") setTimeout(()=>speak(c.ko), 250);
   if (item.opts){
     $$("#qBox .choice").forEach(b => b.onclick = () => answerChoice(item, +b.dataset.i));
-    // fill in the blank: the hint is the sentence's translation (for when two options seem to fit); costs the Easy grade like any hint
-    const czh = $("#czHint");
-    if (czh) czh.onclick = () => { item.hinted = true; czh.parentNode.classList.add("hidden"); $("#qBox .cz-s").insertAdjacentHTML("afterend", `<div class="cz-mean">${esc(czMean(c, z))}</div>`); };
   } else if (SPEAK_MODES.includes(mode)){
     $("#sayRec").onclick = () => { if (item.busy || item.answered || FR.starting) return; FR.rec || FR.recog ? sayStop() : sayStart(item); };
     // not while AI is grading: its answer would land on the typed question
@@ -3761,7 +3759,6 @@ function finish(item, ok, typed, extra){
     // 🔊 at the end of the Korean sentence (it reads that sentence), the translation on its own line under it
     if (s){ s.innerHTML = czSentence(z, true, `<button class="speak sm cz-say" data-say="${esc(z.ex)}" title="${L("Nghe cả câu", "Listen to the sentence")}" aria-label="${L("Nghe cả câu", "Listen to the sentence")}">${ic("speaker-high")}</button>`);
       if (czMean(c, z) && !$("#qBox .cz-mean")) s.insertAdjacentHTML("afterend", `<div class="cz-mean">${esc(czMean(c, z))}</div>`); bindSay(s); }
-    const hr = $("#qBox .cz-hint-row"); if (hr) hr.classList.add("hidden");   // answered: the hint has nothing left to give
     const cue = $("#qBox .cz-cue"); if (cue) cue.remove();   // the meaning is in the answer line now
     // typed: the box itself shows what they wrote, the wrong part in red (instead of a "You wrote" line under it)
     const inp = $("#typeIn"); if (inp && typed) inp.outerHTML = `<div id="typeIn" class="cz-typed" lang="${TL}">${ok ? esc(typed) : markWrong(typed, z.a)}</div>`;   // right in another form (학교로 for 학교에): nothing red

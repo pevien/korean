@@ -162,13 +162,10 @@ def A(page):
         q = page.inner_text("#qBox")
         check(f"A {w}: titled Fill in the blank", "điền vào chỗ trống" in page.inner_text("#qBox .qtype").lower())
         check(f"A {w}: sentence has a blank, answer hidden", page.query_selector("#qBox .cz-s .cz-gap") and z["a"] not in page.inner_text("#qBox .cz-s"))
-        check(f"A {w}: no translation before answering", mean not in q and not page.query_selector("#qBox .cz-mean"))
+        check(f"A {w}: the sentence's translation shown with the question", mean in page.inner_text("#qBox .cz-mean") and not page.query_selector("#czHint"))
         opts = [b.inner_text().split("\n")[-1].strip() for b in page.query_selector_all("#qBox .choice")]
         check(f"A {w}: 4 options, the right form among them", sorted(opts) == sorted([z["a"]] + z["d"]), str(opts))
         if w == "먹다": page.screenshot(path=f"{SP}/pick-question.png")
-        if w == "사과":   # the hint shows that sentence's translation, once; answering then adds no second one
-            page.click("#czHint")
-            check("A 사과: hint shows the translation", mean in page.inner_text("#qBox .cz-mean") and not page.is_visible("#czHint"))
         wrong = next(b for b in page.query_selector_all("#qBox .choice") if b.inner_text().split("\n")[-1].strip() == z["d"][1])
         wrong.click(); page.wait_for_selector("#fb .dock")
         fb = page.inner_text("#fb")
@@ -176,7 +173,7 @@ def A(page):
         check(f"A {w}: wrong pick red, answer green in the explanation", page.inner_text("#fb .cz-why b.wrong") == z["d"][1] and page.inner_text("#fb .cz-why b.right") == z["a"])
         check(f"A {w}: blank filled with the answer", page.inner_text("#qBox .cz-s b.cz-gap") == z["a"])
         check(f"A {w}: translation of that sentence shown after answering", mean in page.inner_text("#qBox .cz-mean"))
-        check(f"A {w}: one translation line, no hint button left", len(page.query_selector_all("#qBox .cz-mean")) == 1 and not page.is_visible("#czHint"))
+        check(f"A {w}: still one translation line", len(page.query_selector_all("#qBox .cz-mean")) == 1)
         check(f"A {w}: no answer line (the explanation starts with the answer)", "Từ đúng" not in fb and fb.index(z["whyA"]) > 0)
         if w == "먹다": page.screenshot(path=f"{SP}/pick-answer.png", full_page=True)
         page.click("#contBtn"); page.wait_for_timeout(150)
@@ -192,7 +189,7 @@ def B(page):
         if not w:
             page.fill("#typeIn", "책"); page.click("#checkBtn"); page.wait_for_selector("#fb .dock"); page.click("#fb .dock .btn"); page.wait_for_timeout(150); continue
         c = cards(page)[w]; z = c["cz"]
-        check(f"B {w}: meaning shown as the cue", c["meaning"] in page.inner_text("#qBox .cz-cue"))
+        check(f"B {w}: the translation is the cue (no separate meaning line)", c["exMean"] in page.inner_text("#qBox .cz-mean") and not page.query_selector("#qBox .cz-cue"))
         page.click("#hintBtn")
         check(f"B {w}: hint starts the expected form", page.inner_text("#hintTxt").find(z["a"][0]) >= 0 and str(len(z["a"])) in page.inner_text("#hintTxt"))
         page.fill("#typeIn", typed[w]); page.click("#checkBtn"); page.wait_for_selector("#fb .dock")
