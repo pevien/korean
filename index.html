@@ -1584,7 +1584,7 @@ document.documentElement.lang = UI;
 const L = (v, e) => UI === "vi" ? v : e;
 // the app's version: the same name as the service worker's cache (sw.js CACHE), bumped together with it on every release —
 // shown at the bottom of Settings so you can tell whether a phone runs the new code (tests/consistency_test.py keeps the two equal)
-const APP_V = "hangul-v2.02";
+const APP_V = "hangul-v2.03";
 const uiLangName = () => ({ vi: "Vietnamese", en: "English" }[UI] || "English");   // unknown/unset → English
 /* ---------------- courses: the language being learned ---------------- */
 // One app, several courses (like Duolingo). Every card / passage / talk carries .lang — missing means "ko", the original
