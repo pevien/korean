@@ -40,7 +40,7 @@ Without a key the button marks straight away, as before. Points already marked l
 
 ## Content
 
-`grammar-ko.json` holds 195 points: 37 at Sơ cấp 1, 36 at Sơ cấp 2 and 122 at Trung cấp. Every text field comes as `{ vi, en }`:
+`grammar-ko.json` holds 198 points: 38 at Sơ cấp 1, 38 at Sơ cấp 2 and 122 at Trung cấp. Every text field comes as `{ vi, en }`:
 
 ```text
 { id, level, pattern, meaning,
